@@ -7,13 +7,14 @@ import {
   useState,
 } from 'react';
 import {
+  deleteUser,
   onAuthStateChanged,
   signInWithPopup,
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
 import { auth, googleProvider } from '@/src/lib/firebase';
-import { getOrCreateUserProfile } from '@/src/services/wellnessService';
+import { deleteUserProfileAndData, getOrCreateUserProfile } from '@/src/services/wellnessService';
 import type { UserProfile } from '@/src/types/wellness';
 
 interface FirebaseContextValue {
@@ -24,6 +25,7 @@ interface FirebaseContextValue {
   signingIn: boolean;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<{ ok: boolean; error?: string }>;
   setProfile: (profile: UserProfile | null) => void;
   refreshProfile: () => Promise<void>;
 }
@@ -97,6 +99,37 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     setProfile(null);
   }, []);
 
+  const deleteAccount = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    const current = auth.currentUser;
+    if (!current) return { ok: false, error: 'You are not signed in.' };
+    try {
+      await deleteUserProfileAndData(current.uid);
+      await deleteUser(current);
+      setUser(null);
+      setProfile(null);
+      return { ok: true };
+    } catch (error: unknown) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/requires-recent-login') {
+        return {
+          ok: false,
+          error:
+            'Your saved data was cleared. Please sign out, sign back in with Google, and press Delete account again to remove your login.',
+        };
+      }
+      return {
+        ok: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : 'Could not delete your account right now.',
+      };
+    }
+  }, []);
+
   const refreshProfile = useCallback(async () => {
     if (!auth.currentUser) return;
     await loadProfileForUser(auth.currentUser);
@@ -112,6 +145,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         signingIn,
         signInWithGoogle,
         signOut,
+        deleteAccount,
         setProfile,
         refreshProfile,
       }}

@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
+import { useI18n } from '@/src/hooks/useI18n';
 import {
   CartesianGrid,
   Line,
@@ -51,6 +52,7 @@ export function VitalsView({
   onAddPostureHabit,
   onOpenPlus,
 }: VitalsViewProps) {
+  const { t } = useI18n();
   const unit = profile.weightUnit || DEFAULT_GOALS.weightUnit;
   const isPlus = profile.planTier === 'plus';
   const savedHeightCm = profile.heightCm ?? DEFAULT_GOALS.heightCm;
@@ -224,7 +226,7 @@ export function VitalsView({
           {vitals.length} {vitals.length === 1 ? 'measurement' : 'measurements'} saved
         </p>
         <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-          Body & vitals
+          {t.views.vitalsTitle}
         </h1>
       </div>
 

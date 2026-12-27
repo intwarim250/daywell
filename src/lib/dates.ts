@@ -52,8 +52,19 @@ export function addDays(dateKey: string, delta: number): string {
   return toDateKey(dt);
 }
 
-export function formatLongDate(dateKey: string): string {
+export function formatLongDate(dateKey: string, locale?: string): string {
   const dt = parseDateKey(dateKey);
+  if (locale && locale !== 'en-US') {
+    try {
+      return new Intl.DateTimeFormat(locale, {
+        weekday: 'short',
+        month: 'long',
+        day: 'numeric',
+      }).format(dt);
+    } catch {
+      // Fallback below
+    }
+  }
   return `${WEEKDAY_SHORT[dt.getDay()]}, ${MONTH_LONG[dt.getMonth()]} ${dt.getDate()}`;
 }
 
@@ -62,8 +73,18 @@ export function formatShortDate(dateKey: string): string {
   return `${MONTH_SHORT[dt.getMonth()]} ${dt.getDate()}`;
 }
 
-export function formatWeekdayDay(dateKey: string): { weekday: string; dayNum: number } {
+export function formatWeekdayDay(dateKey: string, locale?: string): { weekday: string; dayNum: number } {
   const dt = parseDateKey(dateKey);
+  if (locale && locale !== 'en-US') {
+    try {
+      const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' })
+        .format(dt)
+        .replace(/\.$/, '');
+      return { weekday, dayNum: dt.getDate() };
+    } catch {
+      // Fallback below
+    }
+  }
   return { weekday: WEEKDAY_SHORT[dt.getDay()], dayNum: dt.getDate() };
 }
 

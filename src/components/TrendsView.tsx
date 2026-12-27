@@ -11,7 +11,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { Award, Flame } from 'lucide-react';
+import { useI18n } from '@/src/hooks/useI18n';
 import {
+  addDays,
   formatShortDate,
   formatWater,
   getRecentDateKeys,
@@ -23,12 +26,14 @@ import {
   type Habit,
   MOOD_OPTIONS,
   type UserProfile,
+  type WorkoutLog,
 } from '@/src/types/wellness';
 
 interface TrendsViewProps {
   profile: UserProfile;
   entriesByDate: Record<string, DailyEntry>;
   habits: Habit[];
+  workouts?: WorkoutLog[];
   onOpenDate: (dateKey: string) => void;
   onSeedSampleWeek: () => Promise<void>;
   onOpenPlus: () => void;
@@ -40,10 +45,12 @@ export function TrendsView({
   profile,
   entriesByDate,
   habits,
+  workouts = [],
   onOpenDate,
   onSeedSampleWeek,
   onOpenPlus,
 }: TrendsViewProps) {
+  const { t } = useI18n();
   const isPlus = profile.planTier === 'plus';
   const [range, setRange] = useState<(typeof RANGE_OPTIONS)[number]>(7);
   const [seeding, setSeeding] = useState(false);
@@ -115,7 +122,7 @@ export function TrendsView({
             {loggedEntries.length} logged {loggedEntries.length === 1 ? 'day' : 'days'} in last {effectiveRange} days
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-            Trends & history
+            {t.views.trendsTitle}
           </h1>
         </div>
 
@@ -238,6 +245,104 @@ export function TrendsView({
           </p>
         </div>
       </section>
+
+      {/* Streaks & Milestones */}
+      {(() => {
+        const countStreak = (predicate: (dateKey: string) => boolean): number => {
+          let streak = 0;
+          const startOffset = predicate(todayKey) ? 0 : -1;
+          for (let i = startOffset; i >= -90; i--) {
+            if (predicate(addDays(todayKey, i))) streak++;
+            else break;
+          }
+          return streak;
+        };
+
+        const workoutDates = new Set(workouts.map((w) => w.dateKey));
+        const loggingStreak = countStreak((k) => Boolean(entriesByDate[k]));
+        const hydrationStreak = countStreak(
+          (k) => (entriesByDate[k]?.waterMl || 0) >= profile.waterGoalMl
+        );
+        const sleepStreak = countStreak(
+          (k) => (entriesByDate[k]?.sleepHours || 0) >= profile.sleepGoalHours
+        );
+        const moveStreak = countStreak(
+          (k) => (entriesByDate[k]?.activeMinutes || 0) >= profile.activeMinutesGoal
+        );
+
+        const milestones = [
+          { label: 'First check-in', achieved: totalLoggedDays >= 1, detail: `${totalLoggedDays}/1 days` },
+          { label: '7-day log rhythm', achieved: loggingStreak >= 7, detail: `${Math.min(loggingStreak, 7)}/7 streak` },
+          { label: 'Hydration week', achieved: hydrationStreak >= 5, detail: `${Math.min(hydrationStreak, 5)}/5 streak` },
+          { label: 'Workout starter', achieved: workoutDates.size >= 3, detail: `${Math.min(workoutDates.size, 3)}/3 workouts` },
+        ];
+
+        return (
+          <section className="bg-white border border-[#DFE6E2] rounded-2xl p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Flame className="w-4 h-4 text-[#176B5B]" />
+                <h2 className="text-base font-semibold text-[#14211D]">Streaks & milestones</h2>
+              </div>
+              <span className="text-xs text-[#65766F] tabular-nums">
+                {milestones.filter((m) => m.achieved).length} of {milestones.length} unlocked
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-3.5 bg-[#F6F8F7] border border-[#DFE6E2] rounded-xl">
+                <p className="text-xs text-[#65766F]">Check-in streak</p>
+                <p className="mt-1 text-xl font-mono font-semibold text-[#14211D] tabular-nums">
+                  {loggingStreak} {loggingStreak === 1 ? 'day' : 'days'}
+                </p>
+              </div>
+              <div className="p-3.5 bg-[#F6F8F7] border border-[#DFE6E2] rounded-xl">
+                <p className="text-xs text-[#65766F]">Hydration goal</p>
+                <p className="mt-1 text-xl font-mono font-semibold text-[#0E7490] tabular-nums">
+                  {hydrationStreak} {hydrationStreak === 1 ? 'day' : 'days'}
+                </p>
+              </div>
+              <div className="p-3.5 bg-[#F6F8F7] border border-[#DFE6E2] rounded-xl">
+                <p className="text-xs text-[#65766F]">Sleep goal</p>
+                <p className="mt-1 text-xl font-mono font-semibold text-[#4338CA] tabular-nums">
+                  {sleepStreak} {sleepStreak === 1 ? 'day' : 'days'}
+                </p>
+              </div>
+              <div className="p-3.5 bg-[#F6F8F7] border border-[#DFE6E2] rounded-xl">
+                <p className="text-xs text-[#65766F]">Movement goal</p>
+                <p className="mt-1 text-xl font-mono font-semibold text-[#15803D] tabular-nums">
+                  {moveStreak} {moveStreak === 1 ? 'day' : 'days'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+              {milestones.map((m) => (
+                <div
+                  key={m.label}
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border ${
+                    m.achieved
+                      ? 'bg-[#E8F2EF] border-[#CFE0DA] text-[#14211D]'
+                      : 'bg-white border-[#DFE6E2] text-[#65766F]'
+                  }`}
+                >
+                  <Award
+                    className={`w-4 h-4 shrink-0 mt-0.5 ${
+                      m.achieved ? 'text-[#176B5B]' : 'text-[#A4B2AC]'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium truncate">{m.label}</p>
+                    <p className="text-[11px] font-mono tabular-nums mt-0.5">
+                      {m.achieved ? 'Unlocked' : m.detail}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
 
       {/* Weekly Insights (Daywell Plus) */}
       {(() => {

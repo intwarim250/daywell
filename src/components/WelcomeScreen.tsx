@@ -1,5 +1,10 @@
 import { useState } from 'react';
-import { ArrowRight, CheckSquare, Droplets, Footprints, Moon } from 'lucide-react';
+import { ArrowRight, CheckSquare, Droplets, Footprints, Moon, Sun } from 'lucide-react';
+import { LanguageSelect } from '@/src/components/LanguageSelect';
+import { PrivacyModal } from '@/src/components/PrivacyModal';
+import { PWAInstallButton } from '@/src/components/PWAInstallButton';
+import { useI18n } from '@/src/hooks/useI18n';
+import { useTheme } from '@/src/hooks/useTheme';
 
 interface WelcomeScreenProps {
   onSignIn: () => void;
@@ -32,6 +37,32 @@ const FEATURES = [
 
 export function WelcomeScreen({ onSignIn, signingIn, authError }: WelcomeScreenProps) {
   const [heroImgError, setHeroImgError] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
+  const { isDark, toggleDark } = useTheme();
+  const { t } = useI18n();
+
+  const featureItems = [
+    {
+      icon: Droplets,
+      title: t.welcome.features.hydrationTitle,
+      description: t.welcome.features.hydrationDesc,
+    },
+    {
+      icon: Moon,
+      title: t.welcome.features.sleepTitle,
+      description: t.welcome.features.sleepDesc,
+    },
+    {
+      icon: Footprints,
+      title: t.welcome.features.movementTitle,
+      description: t.welcome.features.movementDesc,
+    },
+    {
+      icon: CheckSquare,
+      title: t.welcome.features.habitsTitle,
+      description: t.welcome.features.habitsDesc,
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-[#F6F8F7] text-[#14211D] flex flex-col">
@@ -50,30 +81,42 @@ export function WelcomeScreen({ onSignIn, signingIn, authError }: WelcomeScreenP
               href="#pillars"
               className="hover:text-[#14211D] transition-colors whitespace-nowrap shrink-0"
             >
-              What you track
+              {t.welcome.navTrack}
             </a>
             <a
               href="#how-it-works"
               className="hover:text-[#14211D] transition-colors whitespace-nowrap shrink-0"
             >
-              How it works
+              {t.welcome.navHow}
             </a>
             <a
               href="#privacy"
               className="hover:text-[#14211D] transition-colors whitespace-nowrap shrink-0"
             >
-              Privacy
+              {t.welcome.navPrivacy}
             </a>
           </nav>
 
-          <button
-            type="button"
-            onClick={onSignIn}
-            disabled={signingIn}
-            className="px-4 py-2 text-sm font-medium text-white bg-[#176B5B] hover:bg-[#115246] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            {signingIn ? 'Signing in...' : 'Sign in'}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <LanguageSelect variant="header" />
+            <button
+              type="button"
+              onClick={toggleDark}
+              aria-label={isDark ? t.common.switchToLight : t.common.switchToDark}
+              title={isDark ? t.common.switchToLight : t.common.switchToDark}
+              className="inline-flex items-center justify-center w-9 h-9 text-[#485953] hover:text-[#14211D] hover:bg-[#EFF3F1] border border-[#DFE6E2] bg-white rounded-lg transition-colors cursor-pointer"
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={onSignIn}
+              disabled={signingIn}
+              className="px-4 py-2 text-sm font-medium text-white bg-[#176B5B] hover:bg-[#115246] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {signingIn ? t.common.signingIn : t.common.signIn}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -83,18 +126,18 @@ export function WelcomeScreen({ onSignIn, signingIn, authError }: WelcomeScreenP
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
             <div className="lg:col-span-6 flex flex-col justify-center py-2 lg:py-10">
               <p className="text-xs font-medium text-[#485953] tracking-wide mb-5">
-                Personal wellness journal · Synced to your account
+                {t.welcome.eyebrow}
               </p>
 
               <h1
                 className="text-[clamp(2.25rem,4.4vw,3.75rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-[#14211D] max-w-xl"
                 style={{ textWrap: 'balance' }}
               >
-                A calm daily record for healthy living.
+                {t.welcome.headline}
               </h1>
 
               <p className="mt-6 text-base lg:text-lg text-[#485953] leading-relaxed max-w-lg">
-                Log water, sleep, movement, habits, and reflections in under a minute each day. Review clear weekly trends without clutter or noisy dashboards.
+                {t.welcome.subheadline}
               </p>
 
               <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
@@ -104,11 +147,12 @@ export function WelcomeScreen({ onSignIn, signingIn, authError }: WelcomeScreenP
                   disabled={signingIn}
                   className="inline-flex items-center justify-center gap-2.5 px-6 py-3 bg-[#176B5B] hover:bg-[#115246] disabled:opacity-60 text-white text-sm font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>{signingIn ? 'Opening Google...' : 'Continue with Google'}</span>
+                  <span>{signingIn ? t.common.openingGoogle : t.common.continueWithGoogle}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
+                <PWAInstallButton />
                 <span className="text-xs text-[#65766F]">
-                  Private per-account storage · Export CSV anytime
+                  {t.welcome.storageNote}
                 </span>
               </div>
 
@@ -150,7 +194,7 @@ export function WelcomeScreen({ onSignIn, signingIn, authError }: WelcomeScreenP
             id="pillars"
             className="mt-14 pt-10 border-t border-[#DFE6E2] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8"
           >
-            {FEATURES.map((feature) => {
+            {featureItems.map((feature) => {
               const Icon = feature.icon;
               return (
                 <div key={feature.title} className="flex flex-col">
@@ -170,30 +214,30 @@ export function WelcomeScreen({ onSignIn, signingIn, authError }: WelcomeScreenP
           <div className="max-w-7xl mx-auto px-6 lg:px-10 py-14 lg:py-20">
             <div className="max-w-2xl">
               <h2 className="text-2xl lg:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-                Designed for daily consistency
+                {t.welcome.howTitle}
               </h2>
               <p className="mt-3 text-base text-[#485953] leading-relaxed">
-                Three short workflows keep your health records accurate without turning self-care into homework.
+                {t.welcome.howSubtitle}
               </p>
             </div>
 
             <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-10">
               <div className="pt-6 border-t border-[#DFE6E2]">
-                <h3 className="text-base font-semibold text-[#14211D]">01. Log the essentials</h3>
+                <h3 className="text-base font-semibold text-[#14211D]">{t.welcome.step1Title}</h3>
                 <p className="mt-2 text-sm text-[#485953] leading-relaxed">
-                  Quick-tap buttons increment water, active minutes, and steps. Add sleep hours, mood, and a brief note whenever you pause.
+                  {t.welcome.step1Desc}
                 </p>
               </div>
               <div className="pt-6 border-t border-[#DFE6E2]">
-                <h3 className="text-base font-semibold text-[#14211D]">02. Check off routines</h3>
+                <h3 className="text-base font-semibold text-[#14211D]">{t.welcome.step2Title}</h3>
                 <p className="mt-2 text-sm text-[#485953] leading-relaxed">
-                  Define the small daily habits that matter to you—hydration, movement, nutrition, sleep, or mindfulness—and track steady streaks.
+                  {t.welcome.step2Desc}
                 </p>
               </div>
               <div className="pt-6 border-t border-[#DFE6E2]">
-                <h3 className="text-base font-semibold text-[#14211D]">03. Review weekly trends</h3>
+                <h3 className="text-base font-semibold text-[#14211D]">{t.welcome.step3Title}</h3>
                 <p className="mt-2 text-sm text-[#485953] leading-relaxed">
-                  Compare hydration, sleep duration, and active minutes across 7, 14, or 30 days. Click any date in your history to refine past notes.
+                  {t.welcome.step3Desc}
                 </p>
               </div>
             </div>
@@ -205,10 +249,10 @@ export function WelcomeScreen({ onSignIn, signingIn, authError }: WelcomeScreenP
           <div className="max-w-7xl mx-auto px-6 lg:px-10 py-12 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="max-w-2xl">
               <h2 className="text-lg font-semibold text-[#14211D]">
-                Your wellness records stay strictly yours
+                {t.welcome.privacyTitle}
               </h2>
               <p className="mt-1.5 text-sm text-[#485953] leading-relaxed">
-                Every profile, daily check-in, habit, and activity log is scoped to your verified Google account. Download your full history as CSV or clear saved records anytime from Goals.
+                {t.welcome.privacyDesc}
               </p>
             </div>
             <button
@@ -217,7 +261,7 @@ export function WelcomeScreen({ onSignIn, signingIn, authError }: WelcomeScreenP
               disabled={signingIn}
               className="self-start md:self-auto px-5 py-2.5 text-sm font-medium text-[#14211D] bg-white hover:bg-[#EFF3F1] border border-[#DFE6E2] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Get started
+              {t.common.getStarted}
             </button>
           </div>
         </section>
@@ -225,10 +269,21 @@ export function WelcomeScreen({ onSignIn, signingIn, authError }: WelcomeScreenP
 
       <footer className="border-t border-[#DFE6E2] bg-white">
         <div className="max-w-7xl mx-auto px-6 lg:px-10 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#65766F]">
-          <span>Daywell · Personal Healthy-Life Tracker</span>
-          <span>Google Sign-In · Cloud Firestore Sync</span>
+          <span>{t.welcome.footerBrand}</span>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setShowPrivacy(true)}
+              className="hover:text-[#14211D] underline underline-offset-2 cursor-pointer"
+            >
+              {t.common.privacyTerms}
+            </button>
+            <span>{t.welcome.footerSync}</span>
+          </div>
         </div>
       </footer>
+
+      <PrivacyModal open={showPrivacy} onClose={() => setShowPrivacy(false)} />
     </div>
   );
 }

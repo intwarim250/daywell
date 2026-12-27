@@ -1,6 +1,8 @@
 import { type ChangeEvent, type FormEvent, useRef, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { ProgressRing } from '@/src/components/ProgressRing';
+import { useI18n } from '@/src/hooks/useI18n';
+import { postAuthedJson } from '@/src/lib/aiClient';
 import { addDays, formatLongDate, getTodayKey } from '@/src/lib/dates';
 import { LIMITS } from '@/src/lib/validation';
 import {
@@ -83,6 +85,7 @@ export function NutritionView({
   onDeleteMeal,
   onOpenPlus,
 }: NutritionViewProps) {
+  const { t, locale } = useI18n();
   const isPlus = profile.planTier === 'plus';
   const todayKey = getTodayKey();
   const calorieGoal = profile.calorieGoal ?? DEFAULT_GOALS.calorieGoal;
@@ -109,17 +112,11 @@ export function NutritionView({
     setEstimateError(null);
     setEstimateNote(null);
     try {
-      const response = await fetch('/api/ai/estimate-meal', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ description: aiDescription.trim() }),
+      const data = await postAuthedJson<Record<string, unknown>>('/api/ai/estimate-meal', {
+        description: aiDescription.trim(),
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data?.error || 'Could not estimate meal nutrition.');
-      }
       setName(String(data.name || aiDescription.trim()));
-      if (['breakfast', 'lunch', 'dinner', 'snack'].includes(data.mealType)) {
+      if (['breakfast', 'lunch', 'dinner', 'snack'].includes(String(data.mealType))) {
         setMealType(data.mealType as MealType);
       }
       setCalories(String(Math.max(0, Math.round(Number(data.calories) || 0))));
@@ -150,17 +147,12 @@ export function NutritionView({
     setEstimateNote(null);
     try {
       const { base64, mimeType } = await resizeImageToJpegBase64(file);
-      const response = await fetch('/api/ai/scan-meal', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64: base64, mimeType }),
+      const data = await postAuthedJson<Record<string, unknown>>('/api/ai/scan-meal', {
+        imageBase64: base64,
+        mimeType,
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data?.error || 'Could not analyze this meal photo.');
-      }
       if (data.name) setName(String(data.name));
-      if (['breakfast', 'lunch', 'dinner', 'snack'].includes(data.mealType)) {
+      if (['breakfast', 'lunch', 'dinner', 'snack'].includes(String(data.mealType))) {
         setMealType(data.mealType as MealType);
       }
       setCalories(String(Math.max(0, Math.round(Number(data.calories) || 0))));
@@ -228,10 +220,10 @@ export function NutritionView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#65766F] tabular-nums">
-            {formatLongDate(selectedDate)}
+            {formatLongDate(selectedDate, locale)}
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-            Nutrition
+            {t.views.nutritionTitle}
           </h1>
         </div>
 
@@ -375,7 +367,7 @@ export function NutritionView({
                     <span>{scanningPhoto ? 'Scanning photo...' : 'Scan meal photo'}</span>
                   </button>
                   <span className="text-[11px] text-[#65766F]">
-                    JPEG, PNG or WebP
+                    Photos are analyzed &amp; not saved
                   </span>
                 </div>
                 {estimateNote && (

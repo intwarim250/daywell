@@ -916,3 +916,13 @@ export async function clearAllWellnessData(uid: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, `users/${uid}`);
   }
 }
+
+export async function deleteUserProfileAndData(uid: string): Promise<void> {
+  await clearAllWellnessData(uid);
+  const path = `users/${uid}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}

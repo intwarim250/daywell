@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useI18n } from '@/src/hooks/useI18n';
 import { computeHabitStreak, getTodayKey } from '@/src/lib/dates';
 import { LIMITS } from '@/src/lib/validation';
 import {
@@ -41,6 +42,7 @@ export function HabitsView({
   onDeleteHabit,
   onSeedStarterHabits,
 }: HabitsViewProps) {
+  const { t } = useI18n();
   const [filter, setFilter] = useState<'all' | HabitCategory | 'archived'>('all');
   const [showForm, setShowForm] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
@@ -115,7 +117,7 @@ export function HabitsView({
             {activeCount} active · {archivedCount} archived
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-            Habits
+            {t.views.habitsTitle}
           </h1>
         </div>
 

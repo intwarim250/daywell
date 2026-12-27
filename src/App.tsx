@@ -11,7 +11,9 @@ import {
   Menu,
   MessageSquareText,
   Moon,
+  ShieldCheck,
   SlidersHorizontal,
+  Sun,
   Timer,
   Utensils,
   X,
@@ -21,15 +23,21 @@ import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { FirebaseProvider, useFirebase } from '@/src/components/FirebaseProvider';
 import { GoalsView } from '@/src/components/GoalsView';
 import { HabitsView } from '@/src/components/HabitsView';
+import { LanguageSelect } from '@/src/components/LanguageSelect';
 import { NutritionView } from '@/src/components/NutritionView';
 import { PremiumView } from '@/src/components/PremiumView';
+import { PrivacyModal } from '@/src/components/PrivacyModal';
+import { OfflineIndicator, PWAInstallButton } from '@/src/components/PWAInstallButton';
 import { TimersView } from '@/src/components/TimersView';
 import { TodayView } from '@/src/components/TodayView';
 import { TrendsView } from '@/src/components/TrendsView';
 import { VitalsView } from '@/src/components/VitalsView';
 import { WelcomeScreen } from '@/src/components/WelcomeScreen';
 import { WorkoutsView } from '@/src/components/WorkoutsView';
+import { LanguageProvider, useI18n } from '@/src/hooks/useI18n';
+import { useTheme } from '@/src/hooks/useTheme';
 import { getTodayKey } from '@/src/lib/dates';
+import { formatTemplate } from '@/src/lib/i18n';
 import {
   isBedtimeReminderDue,
   isHydrationReminderDue,
@@ -104,12 +112,37 @@ const MOBILE_TABS: { id: AppView; label: string; icon: typeof CalendarCheck }[] 
 ];
 
 function DaywellWorkspace() {
-  const { user, profile, authReady, authError, signingIn, signInWithGoogle, signOut, setProfile } =
-    useFirebase();
+  const {
+    user,
+    profile,
+    authReady,
+    authError,
+    signingIn,
+    signInWithGoogle,
+    signOut,
+    deleteAccount,
+    setProfile,
+  } = useFirebase();
 
   const [view, setView] = useState<AppView>('today');
   const [selectedDate, setSelectedDate] = useState<string>(getTodayKey());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
+  const { theme, isDark, setTheme, toggleDark } = useTheme();
+  const { t } = useI18n();
+
+  const primaryNavLabels: Record<AppView, string> = {
+    today: t.nav.today,
+    habits: t.nav.habits,
+    workouts: t.nav.workouts,
+    nutrition: t.nav.nutrition,
+    vitals: t.nav.vitals,
+    timers: t.nav.timers,
+    trends: t.nav.trends,
+    coach: t.nav.coach,
+    goals: t.nav.goals,
+    plus: t.nav.daywellPlus,
+  };
 
   const [habits, setHabits] = useState<Habit[]>([]);
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DailyEntry>>({});
@@ -209,11 +242,11 @@ function DaywellWorkspace() {
       setWorkouts(loadedWorkouts);
     } catch (error) {
       console.error('Failed to load workspace data:', error);
-      setWorkspaceError('Could not load your saved records. Please refresh to try again.');
+      setWorkspaceError(t.common.loadError);
     } finally {
       setLoadingWorkspace(false);
     }
-  }, []);
+  }, [t.common.loadError]);
 
   useEffect(() => {
     if (!authReady || !user) {
@@ -250,7 +283,7 @@ function DaywellWorkspace() {
   if (!authReady) {
     return (
       <div className="min-h-screen bg-[#F6F8F7] flex items-center justify-center">
-        <p className="text-sm font-medium text-[#65766F]">Loading Daywell...</p>
+        <p className="text-sm font-medium text-[#65766F]">{t.common.loadingApp}</p>
       </div>
     );
   }
@@ -296,13 +329,13 @@ function DaywellWorkspace() {
     if (input.dateKey === selectedDate) {
       setActivityLogs((prev) => [created, ...prev]);
     }
-    showToast('Activity added');
+    showToast(t.toasts.activityAdded);
   };
 
   const handleDeleteActivityLog = async (logId: string) => {
     await deleteActivityLog(user.uid, logId);
     setActivityLogs((prev) => prev.filter((l) => l.id !== logId));
-    showToast('Activity removed');
+    showToast(t.toasts.activityRemoved);
   };
 
   const handleAddMeal = async (input: {
@@ -316,13 +349,13 @@ function DaywellWorkspace() {
   }) => {
     const created = await createMealLog(user.uid, input);
     setMeals((prev) => [created, ...prev]);
-    showToast('Meal logged');
+    showToast(t.toasts.mealLogged);
   };
 
   const handleDeleteMeal = async (mealId: string) => {
     await deleteMealLog(user.uid, mealId);
     setMeals((prev) => prev.filter((m) => m.id !== mealId));
-    showToast('Meal removed');
+    showToast(t.toasts.mealRemoved);
   };
 
   const handleAddVital = async (input: {
@@ -335,13 +368,13 @@ function DaywellWorkspace() {
   }) => {
     const created = await createBodyVital(user.uid, input);
     setVitals((prev) => [created, ...prev].sort((a, b) => b.dateKey.localeCompare(a.dateKey)));
-    showToast('Measurement saved');
+    showToast(t.toasts.measurementSaved);
   };
 
   const handleDeleteVital = async (vitalId: string) => {
     await deleteBodyVital(user.uid, vitalId);
     setVitals((prev) => prev.filter((v) => v.id !== vitalId));
-    showToast('Measurement deleted');
+    showToast(t.toasts.measurementDeleted);
   };
 
   const handleAddWorkout = async (input: {
@@ -354,13 +387,13 @@ function DaywellWorkspace() {
   }) => {
     const created = await createWorkoutLog(user.uid, input);
     setWorkouts((prev) => [created, ...prev].sort((a, b) => b.dateKey.localeCompare(a.dateKey)));
-    showToast('Workout saved');
+    showToast(t.toasts.workoutSaved);
   };
 
   const handleDeleteWorkout = async (workoutId: string) => {
     await deleteWorkoutLog(user.uid, workoutId);
     setWorkouts((prev) => prev.filter((w) => w.id !== workoutId));
-    showToast('Workout deleted');
+    showToast(t.toasts.workoutDeleted);
   };
 
   const handleDismissReminder = () => {
@@ -386,13 +419,13 @@ function DaywellWorkspace() {
   }) => {
     const activeCount = habits.filter((h) => !h.archived).length;
     if (!isPlus && activeCount >= 10) {
-      showToast('Free plan allows up to 10 active habits — explore Daywell Plus');
+      showToast(t.toasts.freeHabitLimit);
       setView('plus');
       return;
     }
     const created = await createHabit(user.uid, input);
     setHabits((prev) => [...prev, created]);
-    showToast('Habit added');
+    showToast(t.toasts.habitAdded);
   };
 
   const handleUpdateHabit = async (
@@ -406,25 +439,25 @@ function DaywellWorkspace() {
   ) => {
     await updateHabitDetails(user.uid, habitId, input);
     setHabits((prev) => prev.map((h) => (h.id === habitId ? { ...h, ...input } : h)));
-    showToast('Habit updated');
+    showToast(t.toasts.habitUpdated);
   };
 
   const handleArchiveHabit = async (habitId: string, archived: boolean) => {
     await setHabitArchived(user.uid, habitId, archived);
     setHabits((prev) => prev.map((h) => (h.id === habitId ? { ...h, archived } : h)));
-    showToast(archived ? 'Habit archived' : 'Habit restored');
+    showToast(archived ? t.toasts.habitArchived : t.toasts.habitRestored);
   };
 
   const handleDeleteHabit = async (habitId: string) => {
     await deleteHabit(user.uid, habitId);
     setHabits((prev) => prev.filter((h) => h.id !== habitId));
-    showToast('Habit deleted');
+    showToast(t.toasts.habitDeleted);
   };
 
   const handleSeedStarterHabits = async () => {
     const created = await seedStarterHabits(user.uid);
     setHabits((prev) => [...prev, ...created]);
-    showToast('Starter habits added');
+    showToast(t.toasts.starterHabitsAdded);
   };
 
   const handleSeedSampleWeek = async () => {
@@ -436,7 +469,7 @@ function DaywellWorkspace() {
     );
     setProfile({ ...profile, seededSample: true });
     await loadWorkspaceData(user.uid);
-    showToast('Sample week loaded');
+    showToast(t.toasts.sampleWeekLoaded);
   };
 
   const handleSaveGoals = async (goals: {
@@ -453,13 +486,13 @@ function DaywellWorkspace() {
   }) => {
     await updateUserGoals(user.uid, goals);
     setProfile({ ...profile, ...goals });
-    showToast('Goals saved');
+    showToast(t.toasts.goalsSaved);
   };
 
   const handleSaveHeight = async (heightCm: number) => {
     await updateUserHeight(user.uid, heightCm);
     setProfile({ ...profile, heightCm });
-    showToast('Height saved');
+    showToast(t.toasts.heightSaved);
   };
 
   const handleApplyNutritionGoals = async (calorieGoal: number, proteinGoalG: number) => {
@@ -476,7 +509,7 @@ function DaywellWorkspace() {
       weightUnit: profile.weightUnit,
     });
     setProfile({ ...profile, calorieGoal, proteinGoalG });
-    showToast('Nutrition goals updated');
+    showToast(t.toasts.nutritionGoalsUpdated);
   };
 
   const handleAddPostureHabit = async () => {
@@ -484,7 +517,7 @@ function DaywellWorkspace() {
       (h) => !h.archived && h.title.toLowerCase().includes('posture')
     );
     if (exists) {
-      showToast('Posture habit is already in your list');
+      showToast(t.toasts.postureExists);
       return;
     }
     const created = await createHabit(user.uid, {
@@ -494,13 +527,13 @@ function DaywellWorkspace() {
       sortOrder: habits.length,
     });
     setHabits((prev) => [...prev, created]);
-    showToast('Posture habit added to Habits & Today');
+    showToast(t.toasts.postureAdded);
   };
 
   const handleSelectPlan = async (tier: PlanTier, cycle: BillingCycle) => {
     await updateUserPlanTier(user.uid, tier, cycle);
     setProfile({ ...profile, planTier: tier, billingCycle: cycle });
-    showToast(tier === 'plus' ? 'Daywell Plus preview enabled' : 'Switched to Free plan');
+    showToast(tier === 'plus' ? t.toasts.plusEnabled : t.toasts.switchedFree);
   };
 
   const handleClearAllData = async () => {
@@ -511,7 +544,7 @@ function DaywellWorkspace() {
     setMeals([]);
     setVitals([]);
     setWorkouts([]);
-    showToast('Wellness records cleared');
+    showToast(t.toasts.recordsCleared);
   };
 
   const handleOpenDate = (dateKey: string) => {
@@ -534,7 +567,7 @@ function DaywellWorkspace() {
             Daywell
           </button>
 
-          <nav aria-label="Primary navigation" className="mt-8 space-y-1">
+          <nav aria-label={t.nav.primaryNav} className="mt-8 space-y-1">
             {PRIMARY_NAV.map((item) => {
               const Icon = item.icon;
               const active = view === item.id;
@@ -550,7 +583,7 @@ function DaywellWorkspace() {
                   }`}
                 >
                   <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={active ? 2 : 1.75} />
-                  <span>{item.label}</span>
+                  <span>{primaryNavLabels[item.id]}</span>
                 </button>
               );
             })}
@@ -567,7 +600,7 @@ function DaywellWorkspace() {
               }`}
             >
               <SlidersHorizontal className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
-              <span>Goals</span>
+              <span>{t.nav.goals}</span>
             </button>
 
             <button
@@ -582,7 +615,7 @@ function DaywellWorkspace() {
               }`}
             >
               <Crown className="w-[18px] h-[18px] shrink-0" strokeWidth={1.75} />
-              <span>{isPlus ? 'Daywell Plus' : 'Upgrade to Plus'}</span>
+              <span>{isPlus ? t.nav.daywellPlus : t.nav.upgradePlus}</span>
             </button>
           </div>
         </div>
@@ -604,10 +637,32 @@ function DaywellWorkspace() {
             <div className="min-w-0">
               <p className="text-xs font-medium text-[#14211D] truncate">{profile.displayName}</p>
               <p className="text-[11px] text-[#65766F] truncate">
-                {isPlus ? 'Plus preview' : 'Free plan'}
+                {isPlus ? t.common.plusPreview : t.common.freePlan}
               </p>
             </div>
           </div>
+
+          <PWAInstallButton compact />
+
+          <LanguageSelect variant="sidebar" />
+
+          <button
+            type="button"
+            onClick={toggleDark}
+            className="w-full min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-xs font-medium text-[#485953] hover:text-[#14211D] hover:bg-[#F6F8F7] transition-colors cursor-pointer"
+          >
+            {isDark ? <Sun className="w-4 h-4 shrink-0" /> : <Moon className="w-4 h-4 shrink-0" />}
+            <span>{isDark ? t.common.lightMode : t.common.darkMode}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowPrivacy(true)}
+            className="w-full min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-xs font-medium text-[#485953] hover:text-[#14211D] hover:bg-[#F6F8F7] transition-colors cursor-pointer"
+          >
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>{t.common.privacyTerms}</span>
+          </button>
 
           <button
             type="button"
@@ -615,7 +670,7 @@ function DaywellWorkspace() {
             className="w-full min-h-[38px] px-3 rounded-lg flex items-center gap-2.5 text-xs font-medium text-[#485953] hover:text-[#14211D] hover:bg-[#F6F8F7] transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4 shrink-0" />
-            <span>Sign out</span>
+            <span>{t.common.signOut}</span>
           </button>
         </div>
       </aside>
@@ -625,13 +680,23 @@ function DaywellWorkspace() {
         <span className="text-base font-semibold tracking-tight font-display text-[#14211D]">
           Daywell
         </span>
-        <button
-          type="button"
-          onClick={() => navigate('plus')}
-          className="text-xs font-medium text-[#176B5B] px-2.5 py-1.5 rounded-lg bg-[#E8F2EF] whitespace-nowrap"
-        >
-          {isPlus ? 'Plus active' : 'Plus'}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleDark}
+            aria-label={isDark ? t.common.switchToLight : t.common.switchToDark}
+            className="w-8 h-8 inline-flex items-center justify-center rounded-lg text-[#485953] hover:bg-[#EFF3F1]"
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('plus')}
+            className="text-xs font-medium text-[#176B5B] px-2.5 py-1.5 rounded-lg bg-[#E8F2EF] whitespace-nowrap"
+          >
+            {isPlus ? t.common.plusActive : t.common.plusShort}
+          </button>
+        </div>
       </header>
 
       {/* Main Content Area */}
@@ -647,8 +712,8 @@ function DaywellWorkspace() {
                 )}
                 <p className="text-xs sm:text-sm text-[#14211D]">
                   {activeReminder === 'bedtime'
-                    ? `Bedtime wind-down — target is ${reminders.bedtimeTime}. Consider dimming screens and stretching.`
-                    : 'Hydration nudge — pause for a glass of water to stay on pace today.'}
+                    ? formatTemplate(t.reminders.bedtimeBanner, { time: reminders.bedtimeTime })
+                    : t.reminders.hydrationBanner}
                 </p>
               </div>
               <button
@@ -656,7 +721,7 @@ function DaywellWorkspace() {
                 onClick={handleDismissReminder}
                 className="px-3 py-1 text-xs font-medium text-[#176B5B] hover:bg-white/70 rounded-lg whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Dismiss
+                {t.common.dismiss}
               </button>
             </div>
           )}
@@ -767,6 +832,7 @@ function DaywellWorkspace() {
                   profile={profile}
                   entriesByDate={entriesByDate}
                   habits={habits}
+                  workouts={workouts}
                   onOpenDate={handleOpenDate}
                   onSeedSampleWeek={handleSeedSampleWeek}
                   onOpenPlus={() => navigate('plus')}
@@ -791,7 +857,7 @@ function DaywellWorkspace() {
                   onSaveGoals={handleSaveGoals}
                   onExportCsv={() => {
                     exportEntriesToCsv(entriesList);
-                    showToast('CSV exported');
+                    showToast(t.toasts.csvExported);
                   }}
                   onExportJson={() => {
                     exportFullBackupJson({
@@ -802,12 +868,16 @@ function DaywellWorkspace() {
                       vitals,
                       workouts,
                     });
-                    showToast('JSON backup downloaded');
+                    showToast(t.toasts.jsonDownloaded);
                   }}
                   onOpenPlus={() => navigate('plus')}
                   onClearAllData={handleClearAllData}
+                  onDeleteAccount={deleteAccount}
+                  onOpenPrivacy={() => setShowPrivacy(true)}
                   reminders={reminders}
                   onUpdateReminders={handleUpdateReminders}
+                  theme={theme}
+                  onChangeTheme={setTheme}
                 />
               )}
 
@@ -821,7 +891,7 @@ function DaywellWorkspace() {
 
       {/* Mobile Fixed Bottom Tab Bar (5 tabs, compact height) */}
       <nav
-        aria-label="Mobile navigation"
+        aria-label={t.nav.mobileNav}
         className="print:hidden md:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-white/95 backdrop-blur-md border-t border-[#DFE6E2] grid grid-cols-5 items-center"
       >
         {MOBILE_TABS.map((item) => {
@@ -837,7 +907,7 @@ function DaywellWorkspace() {
               }`}
             >
               <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.2 : 1.75} />
-              <span>{item.label}</span>
+              <span>{primaryNavLabels[item.id]}</span>
             </button>
           );
         })}
@@ -852,7 +922,7 @@ function DaywellWorkspace() {
           }`}
         >
           {mobileMenuOpen ? <X className="w-[18px] h-[18px]" /> : <Menu className="w-[18px] h-[18px]" />}
-          <span>More</span>
+          <span>{t.nav.more}</span>
         </button>
       </nav>
 
@@ -868,12 +938,12 @@ function DaywellWorkspace() {
           >
             <div className="w-10 h-1 bg-[#D2DBD6] rounded-full mx-auto mb-3" />
             {[
-              { id: 'workouts' as AppView, label: 'Workouts & exercises', icon: Dumbbell },
-              { id: 'coach' as AppView, label: 'AI Coach (Plus)', icon: MessageSquareText },
-              { id: 'vitals' as AppView, label: 'Body & vitals', icon: Activity },
-              { id: 'timers' as AppView, label: 'Breathing & fasting timers', icon: Timer },
-              { id: 'goals' as AppView, label: 'Goals, reminders & exports', icon: SlidersHorizontal },
-              { id: 'plus' as AppView, label: isPlus ? 'Daywell Plus (Active)' : 'Upgrade to Daywell Plus', icon: Crown },
+              { id: 'workouts' as AppView, label: t.nav.moreWorkouts, icon: Dumbbell },
+              { id: 'coach' as AppView, label: t.nav.moreCoach, icon: MessageSquareText },
+              { id: 'vitals' as AppView, label: t.nav.moreVitals, icon: Activity },
+              { id: 'timers' as AppView, label: t.nav.moreTimers, icon: Timer },
+              { id: 'goals' as AppView, label: t.nav.moreGoals, icon: SlidersHorizontal },
+              { id: 'plus' as AppView, label: isPlus ? t.nav.morePlusActive : t.nav.morePlusUpgrade, icon: Crown },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -888,17 +958,46 @@ function DaywellWorkspace() {
                 </button>
               );
             })}
+            <div className="pt-1 border-t border-[#EFF3F1]">
+              <PWAInstallButton compact />
+              <LanguageSelect variant="sheet" />
+              <button
+                type="button"
+                onClick={() => {
+                  toggleDark();
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium text-[#485953] hover:bg-[#EFF3F1]"
+              >
+                {isDark ? <Sun className="w-4 h-4 text-[#176B5B]" /> : <Moon className="w-4 h-4 text-[#176B5B]" />}
+                <span>{isDark ? t.common.lightMode : t.common.darkMode}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setShowPrivacy(true);
+                }}
+                className="w-full min-h-[44px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium text-[#485953] hover:bg-[#EFF3F1]"
+              >
+                <ShieldCheck className="w-4 h-4 text-[#176B5B]" />
+                <span>{t.common.privacyTerms}</span>
+              </button>
+            </div>
             <button
               type="button"
               onClick={signOut}
               className="w-full min-h-[48px] px-3 rounded-xl flex items-center gap-3 text-sm font-medium text-[#991B1B] hover:bg-[#FEF2F2]"
             >
               <LogOut className="w-4 h-4" />
-              <span>Sign out</span>
+              <span>{t.common.signOut}</span>
             </button>
           </div>
         </div>
       )}
+
+      <PrivacyModal open={showPrivacy} onClose={() => setShowPrivacy(false)} />
+      <OfflineIndicator />
 
       {/* Transient Feedback Toast */}
       {toast && (
@@ -916,9 +1015,11 @@ function DaywellWorkspace() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <FirebaseProvider>
-        <DaywellWorkspace />
-      </FirebaseProvider>
+      <LanguageProvider>
+        <FirebaseProvider>
+          <DaywellWorkspace />
+        </FirebaseProvider>
+      </LanguageProvider>
     </ErrorBoundary>
   );
 }

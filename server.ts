@@ -1,6 +1,8 @@
 import 'dotenv/config';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import { GoogleGenAI } from '@google/genai';
+import { getApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -10,6 +12,93 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
+
+// Load projectId for stateless Firebase ID token verification (no IAM required)
+function getFirebaseProjectId(): string {
+  try {
+    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    const raw = fs.readFileSync(configPath, 'utf-8');
+    const parsed = JSON.parse(raw) as { projectId?: string };
+    return parsed.projectId || '';
+  } catch {
+    return process.env.FIREBASE_PROJECT_ID || '';
+  }
+}
+
+function getAdminApp() {
+  if (getApps().length > 0) return getApp();
+  const projectId = getFirebaseProjectId();
+  if (!projectId) {
+    throw new Error('Firebase projectId is not configured.');
+  }
+  return initializeApp({ projectId });
+}
+
+interface AuthedRequest extends Request {
+  uid?: string;
+}
+
+const RATE_WINDOW_MS = 5 * 60 * 1000;
+const RATE_MAX_REQUESTS = 20;
+const rateBuckets = new Map<string, number[]>();
+
+async function requireVerifiedAuth(
+  req: AuthedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Sign in required to use AI features.' });
+    return;
+  }
+  const token = header.slice('Bearer '.length).trim();
+  if (!token || token.length > 8192) {
+    res.status(401).json({ error: 'Invalid authentication token.' });
+    return;
+  }
+
+  try {
+    const decoded = await getAdminAuth(getAdminApp()).verifyIdToken(token);
+    if (!decoded.email_verified) {
+      res.status(403).json({ error: 'Please verify your email address before using AI features.' });
+      return;
+    }
+    req.uid = decoded.uid;
+    next();
+  } catch {
+    res.status(401).json({ error: 'Your session expired. Please sign in again.' });
+  }
+}
+
+function aiRateLimit(req: AuthedRequest, res: Response, next: NextFunction): void {
+  const key = req.uid || 'anon';
+  const now = Date.now();
+  const cutoff = now - RATE_WINDOW_MS;
+
+  // Periodic cleanup to keep memory bounded
+  if (rateBuckets.size > 500) {
+    for (const [k, timestamps] of rateBuckets.entries()) {
+      const kept = timestamps.filter((t) => t > cutoff);
+      if (kept.length === 0) rateBuckets.delete(k);
+      else rateBuckets.set(k, kept);
+    }
+  }
+
+  const hits = (rateBuckets.get(key) || []).filter((t) => t > cutoff);
+  if (hits.length >= RATE_MAX_REQUESTS) {
+    const retryAfterSec = Math.max(1, Math.ceil((hits[0] + RATE_WINDOW_MS - now) / 1000));
+    res.setHeader('Retry-After', String(retryAfterSec));
+    res.status(429).json({
+      error: `Too many AI requests. Please wait ${retryAfterSec} seconds and try again.`,
+    });
+    return;
+  }
+
+  hits.push(now);
+  rateBuckets.set(key, hits);
+  next();
+}
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -52,7 +141,7 @@ async function startServer() {
   // ----------------------------------------------------------------
   // 1. Weekly AI Wellness Brief (Structured JSON)
   // ----------------------------------------------------------------
-  app.post('/api/ai/weekly-brief', async (req: Request, res: Response) => {
+  app.post('/api/ai/weekly-brief', requireVerifiedAuth, aiRateLimit, async (req: Request, res: Response) => {
     try {
       const summary = req.body?.summary;
       if (!summary || typeof summary !== 'object') {
@@ -123,7 +212,7 @@ async function startServer() {
   // ----------------------------------------------------------------
   // 2. Smart Meal Macro Estimator (Structured JSON)
   // ----------------------------------------------------------------
-  app.post('/api/ai/estimate-meal', async (req: Request, res: Response) => {
+  app.post('/api/ai/estimate-meal', requireVerifiedAuth, aiRateLimit, async (req: Request, res: Response) => {
     try {
       const description = sanitizeText(req.body?.description, 300);
       if (!description) {
@@ -190,7 +279,7 @@ async function startServer() {
   // ----------------------------------------------------------------
   // 2b. Food Photo Macro Scanner (Multimodal Structured JSON)
   // ----------------------------------------------------------------
-  app.post('/api/ai/scan-meal', async (req: Request, res: Response) => {
+  app.post('/api/ai/scan-meal', requireVerifiedAuth, aiRateLimit, async (req: Request, res: Response) => {
     try {
       const imageBase64 = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64 : '';
       const mimeTypeRaw = typeof req.body?.mimeType === 'string' ? req.body.mimeType : '';
@@ -269,7 +358,7 @@ async function startServer() {
   // ----------------------------------------------------------------
   // 3. Wellness Coach Q&A (Stateless Multi-turn Context Replay)
   // ----------------------------------------------------------------
-  app.post('/api/ai/coach-chat', async (req: Request, res: Response) => {
+  app.post('/api/ai/coach-chat', requireVerifiedAuth, aiRateLimit, async (req: Request, res: Response) => {
     try {
       const question = sanitizeText(req.body?.question, 800);
       if (!question) {
@@ -330,11 +419,38 @@ async function startServer() {
   // Vite middleware in dev / Static dist in production
   // ----------------------------------------------------------------
   if (!isProd) {
+    const enableHmr = process.env.ENABLE_HMR === 'true';
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: enableHmr,
+        ws: enableHmr ? undefined : false,
+      },
       appType: 'spa',
     });
+
+    // Vite 8 still emits transport.connect() in /@vite/client even with hmr/ws disabled,
+    // which causes noisy "WebSocket closed without opened" errors behind non-WS proxies.
+    if (!enableHmr) {
+      app.get('/@vite/client', async (_req: Request, res: Response, next: NextFunction) => {
+        try {
+          const result = await vite.transformRequest('/@vite/client');
+          if (!result) {
+            next();
+            return;
+          }
+          const patched = result.code.replace(
+            'transport.connect(createHMRHandler(handleMessage));',
+            '/* HMR WebSocket disabled */'
+          );
+          res.type('application/javascript').send(patched);
+        } catch (err) {
+          next(err);
+        }
+      });
+    }
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');

@@ -1,6 +1,16 @@
 import { type FormEvent, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react';
-import { addDays, formatLongDate, getTodayKey } from '@/src/lib/dates';
+import { ChevronLeft, ChevronRight, Plus, Trash2, Trophy } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { useI18n } from '@/src/hooks/useI18n';
+import { addDays, formatLongDate, formatShortDate, getTodayKey } from '@/src/lib/dates';
 import { LIMITS } from '@/src/lib/validation';
 import {
   WORKOUT_FOCUS_OPTIONS,
@@ -69,6 +79,7 @@ export function WorkoutsView({
   onAddWorkout,
   onDeleteWorkout,
 }: WorkoutsViewProps) {
+  const { t, locale } = useI18n();
   const todayKey = getTodayKey();
 
   const [title, setTitle] = useState('');
@@ -104,6 +115,58 @@ export function WorkoutsView({
         : '—',
     };
   }, [workouts, todayKey]);
+
+  const sessionChartData = useMemo(() => {
+    return [...workouts]
+      .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+      .slice(-10)
+      .map((w) => ({
+        label: formatShortDate(w.dateKey),
+        title: w.title,
+        minutes: w.durationMinutes,
+      }));
+  }, [workouts]);
+
+  const personalRecords = useMemo(() => {
+    const bestByExercise = new Map<
+      string,
+      { name: string; weight: number; unit: string; dateKey: string; summary: string }
+    >();
+    const weightRegex = /@\s*(\d+(?:\.\d+)?)\s*(kg|lb|lbs)\b/i;
+
+    for (const workout of workouts) {
+      for (const raw of workout.exercises) {
+        const match = raw.match(weightRegex);
+        if (!match) continue;
+        const numeric = parseFloat(match[1]);
+        if (!Number.isFinite(numeric) || numeric <= 0) continue;
+        const rawUnit = match[2].toLowerCase() === 'lbs' ? 'lb' : match[2].toLowerCase();
+        const namePart = raw.split('—')[0].trim();
+        if (!namePart) continue;
+        const key = namePart.toLowerCase();
+        const comparableKg = rawUnit === 'lb' ? numeric * 0.453592 : numeric;
+        const prev = bestByExercise.get(key);
+        const prevKg = prev
+          ? prev.unit === 'lb'
+            ? prev.weight * 0.453592
+            : prev.weight
+          : 0;
+        if (!prev || comparableKg > prevKg) {
+          bestByExercise.set(key, {
+            name: namePart,
+            weight: numeric,
+            unit: rawUnit,
+            dateKey: workout.dateKey,
+            summary: `${numeric} ${rawUnit}`,
+          });
+        }
+      }
+    }
+
+    return Array.from(bestByExercise.values())
+      .sort((a, b) => b.dateKey.localeCompare(a.dateKey))
+      .slice(0, 6);
+  }, [workouts]);
 
   const applyTemplate = (tpl: WorkoutTemplate) => {
     setTitle(tpl.title);
@@ -164,10 +227,10 @@ export function WorkoutsView({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#65766F] tabular-nums">
-            {formatLongDate(selectedDate)}
+            {formatLongDate(selectedDate, locale)}
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-            Workouts
+            {t.views.workoutsTitle}
           </h1>
         </div>
 
@@ -231,6 +294,73 @@ export function WorkoutsView({
           </p>
         </div>
       </section>
+
+      {workouts.length > 0 && (
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 bg-white border border-[#DFE6E2] rounded-2xl p-6">
+            <div className="mb-4">
+              <h2 className="text-base font-semibold text-[#14211D]">Session duration trend</h2>
+              <p className="text-xs text-[#65766F] mt-0.5">
+                Minutes trained across your last {sessionChartData.length} sessions
+              </p>
+            </div>
+            <div className="h-48 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={sessionChartData} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#EFF3F1" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fill: '#65766F', fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fill: '#65766F', fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip
+                    cursor={{ fill: '#F6F8F7' }}
+                    contentStyle={{
+                      borderRadius: 10,
+                      border: '1px solid #DFE6E2',
+                      fontSize: 12,
+                      color: '#14211D',
+                    }}
+                  />
+                  <Bar dataKey="minutes" name="Minutes" fill="#176B5B" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-white border border-[#DFE6E2] rounded-2xl p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <Trophy className="w-4 h-4 text-[#176B5B]" />
+              <h2 className="text-base font-semibold text-[#14211D]">Personal records</h2>
+            </div>
+            {personalRecords.length === 0 ? (
+              <p className="text-xs text-[#65766F] leading-relaxed">
+                Add weights like <span className="font-mono">20 kg</span> or <span className="font-mono">45 lb</span> to your exercises to automatically track your personal bests here.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[#EFF3F1]">
+                {personalRecords.map((pr) => (
+                  <li key={pr.name} className="py-2.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-[#14211D] truncate">{pr.name}</p>
+                      <p className="text-[11px] text-[#65766F] tabular-nums">{pr.dateKey}</p>
+                    </div>
+                    <span className="text-sm font-mono font-semibold text-[#176B5B] tabular-nums shrink-0">
+                      {pr.summary}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Log Workout Form + Starter Templates */}

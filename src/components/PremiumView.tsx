@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Check, Minus } from 'lucide-react';
+import { useI18n } from '@/src/hooks/useI18n';
 import type { BillingCycle, PlanTier, UserProfile } from '@/src/types/wellness';
 
 interface PremiumViewProps {
@@ -71,6 +72,7 @@ const COMPARISON_ROWS = [
 ];
 
 export function PremiumView({ profile, onSelectPlan }: PremiumViewProps) {
+  const { t } = useI18n();
   const currentTier: PlanTier = profile.planTier || 'free';
   const [billing, setBilling] = useState<BillingCycle>(profile.billingCycle || 'annual');
   const [updating, setUpdating] = useState<PlanTier | null>(null);
@@ -95,7 +97,7 @@ export function PremiumView({ profile, onSelectPlan }: PremiumViewProps) {
             Current plan · {currentTier === 'plus' ? 'Daywell Plus (preview)' : 'Free'}
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-            Plans & Daywell Plus
+            {t.views.premiumTitle}
           </h1>
         </div>
 

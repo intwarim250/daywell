@@ -1,5 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { RefreshCw, Send } from 'lucide-react';
+import { useI18n } from '@/src/hooks/useI18n';
+import { postAuthedJson } from '@/src/lib/aiClient';
 import { computeBmi, getBmiCategory, getRecentDateKeys, getTodayKey } from '@/src/lib/dates';
 import {
   type BodyVital,
@@ -47,6 +49,7 @@ export function CoachView({
   vitals,
   onOpenPlus,
 }: CoachViewProps) {
+  const { t } = useI18n();
   const isPlus = profile.planTier === 'plus';
 
   const [brief, setBrief] = useState<WeeklyBriefResponse | null>(null);
@@ -120,16 +123,10 @@ export function CoachView({
     setLoadingBrief(true);
     setBriefError(null);
     try {
-      const response = await fetch('/api/ai/weekly-brief', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ summary: buildWellnessSummary() }),
+      const data = await postAuthedJson<WeeklyBriefResponse>('/api/ai/weekly-brief', {
+        summary: buildWellnessSummary(),
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data?.error || 'Could not generate weekly brief.');
-      }
-      setBrief(data as WeeklyBriefResponse);
+      setBrief(data);
     } catch (error) {
       setBriefError(
         error instanceof Error ? error.message : 'Unable to reach AI Coach right now.'
@@ -155,19 +152,11 @@ export function CoachView({
     setSending(true);
 
     try {
-      const response = await fetch('/api/ai/coach-chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          question: clean,
-          context: buildWellnessSummary(),
-          history: messages.slice(-8).map((m) => ({ role: m.role, text: m.text })),
-        }),
+      const data = await postAuthedJson<{ reply: string }>('/api/ai/coach-chat', {
+        question: clean,
+        context: buildWellnessSummary(),
+        history: messages.slice(-8).map((m) => ({ role: m.role, text: m.text })),
       });
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data?.error || 'Could not get a coach response.');
-      }
 
       const replyMsg: ChatMessage = {
         id: `a_${Date.now()}`,
@@ -195,7 +184,7 @@ export function CoachView({
         <div>
           <p className="text-xs font-medium text-[#65766F]">Daywell Plus</p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-            AI Coach
+            {t.views.coachTitle}
           </h1>
         </div>
 
@@ -250,7 +239,7 @@ export function CoachView({
             Daywell Plus · Grounded in your saved records
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-            AI Coach
+            {t.views.coachTitle}
           </h1>
         </div>
       </div>
@@ -333,7 +322,7 @@ export function CoachView({
         <div className="pb-4 border-b border-[#DFE6E2]">
           <h2 className="text-lg font-semibold text-[#14211D]">Ask Daywell Coach</h2>
           <p className="mt-0.5 text-xs text-[#65766F]">
-            General wellness guidance only—not medical advice or diagnosis.
+            General wellness guidance only—not medical advice or diagnosis. Only your summary snapshot and question are sent when you submit.
           </p>
         </div>
 

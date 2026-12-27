@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { ProgressRing } from '@/src/components/ProgressRing';
+import { useI18n } from '@/src/hooks/useI18n';
 import { formatElapsedClock, getTodayKey } from '@/src/lib/dates';
 
 interface TimersViewProps {
@@ -42,6 +43,7 @@ function readStoredFast(): StoredFast | null {
 }
 
 export function TimersView({ onLogMindfulnessSession }: TimersViewProps) {
+  const { t } = useI18n();
   // Breathing Pacer State
   const [patternId, setPatternId] = useState<(typeof BREATH_PATTERNS)[number]['id']>('box');
   const [breathingRunning, setBreathingRunning] = useState(false);
@@ -140,7 +142,7 @@ export function TimersView({ onLogMindfulnessSession }: TimersViewProps) {
           Guided calm & eating window tracking · {getTodayKey()}
         </p>
         <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-          Wellness timers
+          {t.views.timersTitle}
         </h1>
       </div>
 

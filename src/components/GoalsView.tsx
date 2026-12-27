@@ -1,6 +1,9 @@
 import { type FormEvent, useEffect, useState } from 'react';
-import { Bell, Download, FileJson, Printer, Trash2 } from 'lucide-react';
+import { Bell, Download, FileJson, Globe, Monitor, Moon, Printer, ShieldCheck, Sun, Trash2, UserX } from 'lucide-react';
+import { useI18n } from '@/src/hooks/useI18n';
+import type { ThemeMode } from '@/src/hooks/useTheme';
 import { kgToLb, lbToKg, mlToOz, ozToMl } from '@/src/lib/dates';
+import { formatTemplate, LANGUAGE_OPTIONS } from '@/src/lib/i18n';
 import type { ReminderSettings } from '@/src/lib/reminders';
 import { LIMITS } from '@/src/lib/validation';
 import {
@@ -30,8 +33,12 @@ interface GoalsViewProps {
   onExportJson: () => void;
   onOpenPlus: () => void;
   onClearAllData: () => Promise<void>;
+  onDeleteAccount: () => Promise<{ ok: boolean; error?: string }>;
+  onOpenPrivacy: () => void;
   reminders: ReminderSettings;
   onUpdateReminders: (next: ReminderSettings) => void;
+  theme: ThemeMode;
+  onChangeTheme: (next: ThemeMode) => void;
 }
 
 export function GoalsView({
@@ -42,9 +49,14 @@ export function GoalsView({
   onExportJson,
   onOpenPlus,
   onClearAllData,
+  onDeleteAccount,
+  onOpenPrivacy,
   reminders,
   onUpdateReminders,
+  theme,
+  onChangeTheme,
 }: GoalsViewProps) {
+  const { lang, setLang, t } = useI18n();
   const isPlus = profile.planTier === 'plus';
   const initialWeightUnit: WeightUnit = profile.weightUnit || DEFAULT_GOALS.weightUnit;
   const initialWeightKg = profile.weightGoalKg ?? DEFAULT_GOALS.weightGoalKg;
@@ -69,6 +81,9 @@ export function GoalsView({
 
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
 
   useEffect(() => {
     const wu: WeightUnit = profile.weightUnit || DEFAULT_GOALS.weightUnit;
@@ -139,27 +154,40 @@ export function GoalsView({
     }
   };
 
+  const handleDeleteAccount = async () => {
+    setDeletingAccount(true);
+    setDeleteAccountError(null);
+    try {
+      const result = await onDeleteAccount();
+      if (!result.ok) {
+        setDeleteAccountError(result.error || 'Could not delete your account right now.');
+      }
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
   return (
     <div className="space-y-8 max-w-3xl">
       <div>
         <p className="text-xs font-medium text-[#65766F]">
-          Personal daily targets, units & data exports
+          {t.goals.eyebrow}
         </p>
         <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-          Goals & preferences
+          {t.goals.title}
         </h1>
       </div>
 
       <section className="bg-white border border-[#DFE6E2] rounded-2xl p-6 lg:p-8">
-        <h2 className="text-base font-semibold text-[#14211D]">Daily targets</h2>
+        <h2 className="text-base font-semibold text-[#14211D]">{t.goals.dailyTargetsTitle}</h2>
         <p className="mt-1 text-sm text-[#65766F]">
-          Progress rings on Today, Nutrition, Vitals, and Trends update immediately when saved.
+          {t.goals.dailyTargetsDesc}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
           <div className="flex flex-wrap gap-6">
             <div>
-              <p className="text-xs font-medium text-[#485953] mb-2">Hydration unit</p>
+              <p className="text-xs font-medium text-[#485953] mb-2">{t.goals.hydrationUnit}</p>
               <div className="inline-flex items-center gap-1 p-1 bg-[#EFF3F1] rounded-xl">
                 <button
                   type="button"
@@ -183,7 +211,7 @@ export function GoalsView({
             </div>
 
             <div>
-              <p className="text-xs font-medium text-[#485953] mb-2">Weight unit</p>
+              <p className="text-xs font-medium text-[#485953] mb-2">{t.goals.weightUnit}</p>
               <div className="inline-flex items-center gap-1 p-1 bg-[#EFF3F1] rounded-xl">
                 <button
                   type="button"
@@ -210,7 +238,7 @@ export function GoalsView({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
               <label htmlFor="goal-water" className="block text-xs font-medium text-[#485953] mb-1.5">
-                Water target ({waterUnit})
+                {formatTemplate(t.goals.waterTarget, { unit: waterUnit })}
               </label>
               <input
                 id="goal-water"
@@ -226,7 +254,7 @@ export function GoalsView({
 
             <div>
               <label htmlFor="goal-sleep" className="block text-xs font-medium text-[#485953] mb-1.5">
-                Sleep target (hours)
+                {t.goals.sleepTarget}
               </label>
               <input
                 id="goal-sleep"
@@ -243,7 +271,7 @@ export function GoalsView({
 
             <div>
               <label htmlFor="goal-active" className="block text-xs font-medium text-[#485953] mb-1.5">
-                Active minutes target
+                {t.goals.activeTarget}
               </label>
               <input
                 id="goal-active"
@@ -259,7 +287,7 @@ export function GoalsView({
 
             <div>
               <label htmlFor="goal-steps" className="block text-xs font-medium text-[#485953] mb-1.5">
-                Daily steps target
+                {t.goals.stepsTarget}
               </label>
               <input
                 id="goal-steps"
@@ -275,7 +303,7 @@ export function GoalsView({
 
             <div>
               <label htmlFor="goal-calories" className="block text-xs font-medium text-[#485953] mb-1.5">
-                Calorie target (kcal)
+                {t.goals.calorieTarget}
               </label>
               <input
                 id="goal-calories"
@@ -291,7 +319,7 @@ export function GoalsView({
 
             <div>
               <label htmlFor="goal-protein" className="block text-xs font-medium text-[#485953] mb-1.5">
-                Protein target (g)
+                {t.goals.proteinTarget}
               </label>
               <input
                 id="goal-protein"
@@ -307,7 +335,7 @@ export function GoalsView({
 
             <div>
               <label htmlFor="goal-weight" className="block text-xs font-medium text-[#485953] mb-1.5">
-                Weight target ({weightUnit})
+                {formatTemplate(t.goals.weightTarget, { unit: weightUnit })}
               </label>
               <input
                 id="goal-weight"
@@ -324,7 +352,7 @@ export function GoalsView({
 
             <div>
               <label htmlFor="goal-height" className="block text-xs font-medium text-[#485953] mb-1.5">
-                Height for BMI (cm)
+                {t.goals.heightTarget}
               </label>
               <input
                 id="goal-height"
@@ -346,19 +374,93 @@ export function GoalsView({
               disabled={saving}
               className="px-5 py-2.5 bg-[#176B5B] hover:bg-[#115246] disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer"
             >
-              {saving ? 'Saving targets...' : 'Save targets'}
+              {saving ? t.goals.savingTargets : t.goals.saveTargets}
             </button>
           </div>
         </form>
+      </section>
+
+      <section className="bg-white border border-[#DFE6E2] rounded-2xl p-6 lg:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-base font-semibold text-[#14211D]">{t.common.appearance}</h2>
+          <p className="mt-1 text-sm text-[#65766F]">
+            {t.goals.appearanceDesc}
+          </p>
+        </div>
+
+        <div
+          role="group"
+          aria-label={t.common.appearance}
+          className="inline-flex items-center gap-1 p-1 bg-[#EFF3F1] rounded-xl self-start sm:self-auto shrink-0"
+        >
+          {(
+            [
+              { value: 'light', label: t.common.light, icon: Sun },
+              { value: 'dark', label: t.common.dark, icon: Moon },
+              { value: 'system', label: t.common.system, icon: Monitor },
+            ] as const
+          ).map(({ value, label, icon: Icon }) => {
+            const active = theme === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChangeTheme(value)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  active ? 'bg-white text-[#14211D]' : 'text-[#485953] hover:text-[#14211D]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="bg-white border border-[#DFE6E2] rounded-2xl p-6 lg:p-8 space-y-4">
+        <div className="flex items-start gap-3">
+          <Globe className="w-5 h-5 text-[#176B5B] shrink-0 mt-0.5" />
+          <div>
+            <h2 className="text-base font-semibold text-[#14211D]">{t.common.language}</h2>
+            <p className="mt-1 text-sm text-[#65766F]">
+              {t.goals.languageDesc}
+            </p>
+          </div>
+        </div>
+
+        <div
+          role="group"
+          aria-label={t.common.language}
+          className="flex flex-wrap items-center gap-1.5 p-1 bg-[#EFF3F1] rounded-xl w-fit max-w-full"
+        >
+          {LANGUAGE_OPTIONS.map((opt) => {
+            const active = lang === opt.code;
+            return (
+              <button
+                key={opt.code}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setLang(opt.code)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer ${
+                  active ? 'bg-white text-[#14211D]' : 'text-[#485953] hover:text-[#14211D]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       </section>
 
       <section className="bg-white border border-[#DFE6E2] rounded-2xl p-6 lg:p-8 space-y-5">
         <div className="flex items-start gap-3">
           <Bell className="w-5 h-5 text-[#176B5B] shrink-0 mt-0.5" />
           <div>
-            <h2 className="text-base font-semibold text-[#14211D]">Hydration & bedtime reminders</h2>
+            <h2 className="text-base font-semibold text-[#14211D]">{t.goals.remindersTitle}</h2>
             <p className="mt-1 text-sm text-[#65766F]">
-              Saved on this device only. Shows a quiet in-app banner when due, with optional browser alerts.
+              {t.goals.remindersDesc}
             </p>
           </div>
         </div>
@@ -366,7 +468,7 @@ export function GoalsView({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
           <div className="p-4 bg-[#F6F8F7] border border-[#DFE6E2] rounded-xl space-y-3">
             <label className="flex items-center justify-between gap-3 cursor-pointer">
-              <span className="text-sm font-medium text-[#14211D]">Hydration nudge</span>
+              <span className="text-sm font-medium text-[#14211D]">{t.goals.hydrationNudge}</span>
               <input
                 type="checkbox"
                 checked={reminders.hydrationEnabled}
@@ -381,7 +483,7 @@ export function GoalsView({
             </label>
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="rem-interval" className="text-xs text-[#485953]">
-                Interval
+                {t.goals.interval}
               </label>
               <select
                 id="rem-interval"
@@ -394,18 +496,18 @@ export function GoalsView({
                 }
                 className="px-2.5 py-1.5 text-xs bg-white border border-[#DFE6E2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#176B5B]/25"
               >
-                <option value={1}>Every 1 hour</option>
-                <option value={2}>Every 2 hours</option>
-                <option value={3}>Every 3 hours</option>
-                <option value={4}>Every 4 hours</option>
+                <option value={1}>{formatTemplate(t.goals.everyHours, { n: 1 })}</option>
+                <option value={2}>{formatTemplate(t.goals.everyHours, { n: 2 })}</option>
+                <option value={3}>{formatTemplate(t.goals.everyHours, { n: 3 })}</option>
+                <option value={4}>{formatTemplate(t.goals.everyHours, { n: 4 })}</option>
               </select>
             </div>
-            <p className="text-[11px] text-[#65766F]">Active between 7:00 AM and 10:00 PM.</p>
+            <p className="text-[11px] text-[#65766F]">{t.goals.activeHoursHint}</p>
           </div>
 
           <div className="p-4 bg-[#F6F8F7] border border-[#DFE6E2] rounded-xl space-y-3">
             <label className="flex items-center justify-between gap-3 cursor-pointer">
-              <span className="text-sm font-medium text-[#14211D]">Bedtime wind-down</span>
+              <span className="text-sm font-medium text-[#14211D]">{t.goals.bedtimeWindDown}</span>
               <input
                 type="checkbox"
                 checked={reminders.bedtimeEnabled}
@@ -420,7 +522,7 @@ export function GoalsView({
             </label>
             <div className="flex items-center justify-between gap-3">
               <label htmlFor="rem-bedtime" className="text-xs text-[#485953]">
-                Target bedtime
+                {t.goals.targetBedtime}
               </label>
               <input
                 id="rem-bedtime"
@@ -435,13 +537,13 @@ export function GoalsView({
                 className="px-2.5 py-1.5 text-xs font-mono bg-white border border-[#DFE6E2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#176B5B]/25"
               />
             </div>
-            <p className="text-[11px] text-[#65766F]">Nudges 30 minutes before your target time.</p>
+            <p className="text-[11px] text-[#65766F]">{t.goals.bedtimeHint}</p>
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
           <p className="text-xs text-[#485953]">
-            Optional browser notifications (only while Daywell is open)
+            {t.goals.browserAlertsDesc}
           </p>
           <button
             type="button"
@@ -459,10 +561,10 @@ export function GoalsView({
             className="self-start sm:self-auto px-3.5 py-2 text-xs font-medium rounded-lg border border-[#DFE6E2] bg-white hover:bg-[#EFF3F1] text-[#14211D] whitespace-nowrap cursor-pointer"
           >
             {typeof window !== 'undefined' && !('Notification' in window)
-              ? 'Not supported in browser'
+              ? t.goals.notSupported
               : reminders.browserNotifications
-                ? 'Disable browser alerts'
-                : 'Enable browser alerts'}
+                ? t.goals.disableBrowserAlerts
+                : t.goals.enableBrowserAlerts}
           </button>
         </div>
       </section>
@@ -470,9 +572,9 @@ export function GoalsView({
       <section className="bg-white border border-[#DFE6E2] rounded-2xl p-6 lg:p-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#DFE6E2]">
           <div>
-            <h2 className="text-base font-semibold text-[#14211D]">Export history</h2>
+            <h2 className="text-base font-semibold text-[#14211D]">{t.goals.exportTitle}</h2>
             <p className="mt-1 text-sm text-[#65766F] tabular-nums">
-              Download {entries.length} logged {entries.length === 1 ? 'day' : 'days'} as CSV, or export a full JSON backup with Daywell Plus.
+              {formatTemplate(t.goals.exportDesc, { count: entries.length })}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -492,7 +594,7 @@ export function GoalsView({
               className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#14211D] bg-white hover:bg-[#EFF3F1] border border-[#DFE6E2] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
               <FileJson className="w-3.5 h-3.5" />
-              <span>{isPlus ? 'JSON backup' : 'JSON · Plus'}</span>
+              <span>{isPlus ? t.goals.jsonBackup : t.goals.jsonPlus}</span>
             </button>
 
             <button
@@ -501,16 +603,16 @@ export function GoalsView({
               className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-[#14211D] bg-white hover:bg-[#EFF3F1] border border-[#DFE6E2] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>{isPlus ? 'Print' : 'Print · Plus'}</span>
+              <span>{isPlus ? t.goals.print : t.goals.printPlus}</span>
             </button>
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h2 className="text-base font-semibold text-[#14211D]">Clear wellness records</h2>
+            <h2 className="text-base font-semibold text-[#14211D]">{t.goals.clearTitle}</h2>
             <p className="mt-1 text-sm text-[#65766F]">
-              Deletes all saved habits, daily logs, activities, workouts, meals, and body measurements.
+              {t.goals.clearDesc}
             </p>
           </div>
 
@@ -521,7 +623,7 @@ export function GoalsView({
               className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#991B1B] bg-[#FEF2F2] hover:bg-[#FEE2E2] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
               <Trash2 className="w-4 h-4" />
-              <span>Clear data</span>
+              <span>{t.goals.clearData}</span>
             </button>
           ) : (
             <div className="flex items-center gap-2 shrink-0">
@@ -531,16 +633,90 @@ export function GoalsView({
                 onClick={handleClear}
                 className="px-4 py-2 text-sm font-medium text-white bg-[#B91C1C] hover:bg-[#991B1B] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
               >
-                {clearing ? 'Clearing...' : 'Confirm delete'}
+                {clearing ? t.goals.clearing : t.goals.confirmDelete}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmClear(false)}
                 className="px-3 py-2 text-sm font-medium text-[#485953] hover:bg-[#EFF3F1] rounded-lg transition-colors cursor-pointer"
               >
-                Cancel
+                {t.common.cancel}
               </button>
             </div>
+          )}
+        </div>
+
+        <div className="pt-6 border-t border-[#DFE6E2] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="w-5 h-5 text-[#176B5B] shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-base font-semibold text-[#14211D]">{t.goals.privacyTitle}</h2>
+              <p className="mt-1 text-sm text-[#65766F]">
+                {t.goals.privacyDesc}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenPrivacy}
+            className="self-start sm:self-auto px-4 py-2 text-xs font-medium text-[#14211D] bg-white hover:bg-[#EFF3F1] border border-[#DFE6E2] rounded-lg whitespace-nowrap cursor-pointer"
+          >
+            {t.goals.viewPrivacy}
+          </button>
+        </div>
+
+        <div className="pt-6 border-t border-[#DFE6E2] space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-base font-semibold text-[#14211D]">{t.goals.deleteAccountTitle}</h2>
+              <p className="mt-1 text-sm text-[#65766F]">
+                {t.goals.deleteAccountDesc}
+              </p>
+            </div>
+
+            {!confirmDeleteAccount ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteAccountError(null);
+                  setConfirmDeleteAccount(true);
+                }}
+                className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#991B1B] bg-[#FEF2F2] hover:bg-[#FEE2E2] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <UserX className="w-4 h-4" />
+                <span>{t.goals.deleteAccountBtn}</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={deletingAccount}
+                  onClick={handleDeleteAccount}
+                  className="px-4 py-2 text-sm font-medium text-white bg-[#B91C1C] hover:bg-[#991B1B] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  {deletingAccount ? t.goals.deleting : t.goals.confirmAccountDelete}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDeleteAccount(false);
+                    setDeleteAccountError(null);
+                  }}
+                  className="px-3 py-2 text-sm font-medium text-[#485953] hover:bg-[#EFF3F1] rounded-lg transition-colors cursor-pointer"
+                >
+                  {t.common.cancel}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {deleteAccountError && (
+            <p
+              role="alert"
+              className="p-3 bg-[#FEF2F2] border border-[#FECACA] text-[#991B1B] text-xs rounded-xl"
+            >
+              {deleteAccountError}
+            </p>
           )}
         </div>
       </section>

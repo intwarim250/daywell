@@ -8,16 +8,17 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ProgressRing } from '@/src/components/ProgressRing';
+import { useI18n } from '@/src/hooks/useI18n';
 import {
   addDays,
   computeHabitStreak,
   formatLongDate,
   formatWater,
   formatWeekdayDay,
-  getGreeting,
   getRecentDateKeys,
   getTodayKey,
 } from '@/src/lib/dates';
+import { formatTemplate } from '@/src/lib/i18n';
 import { LIMITS } from '@/src/lib/validation';
 import {
   ACTIVITY_TYPES,
@@ -69,6 +70,7 @@ export function TodayView({
   onGoToHabits,
   onSeedStarterHabits,
 }: TodayViewProps) {
+  const { t, locale } = useI18n();
   const todayKey = getTodayKey();
   const baseEntry = entriesByDate[selectedDate] || createEmptyDailyEntry(uid, selectedDate);
   const [savingMetric, setSavingMetric] = useState<string | null>(null);
@@ -142,7 +144,7 @@ export function TodayView({
     await commitPatch(
       { mood: draftMood, energyLevel: draftEnergy, notes: draftNotes },
       'reflection',
-      'Check-in saved'
+      t.toasts.checkInSaved
     );
     setNotesDirty(false);
   };
@@ -163,7 +165,7 @@ export function TodayView({
     await commitPatch(
       { sleepHours: validHours, sleepQuality: sleepQualityInput },
       'sleep',
-      'Sleep updated'
+      t.toasts.sleepUpdated
     );
     setEditingSleep(false);
   };
@@ -172,7 +174,7 @@ export function TodayView({
     e.preventDefault();
     const parsed = parseInt(stepsInput, 10);
     const validSteps = Number.isFinite(parsed) ? parsed : 0;
-    await commitPatch({ steps: validSteps }, 'steps', 'Steps updated');
+    await commitPatch({ steps: validSteps }, 'steps', t.toasts.stepsUpdated);
     setEditingSteps(false);
   };
 
@@ -205,17 +207,21 @@ export function TodayView({
     baseEntry.completedHabitIds.includes(h.id)
   ).length;
 
+  const hour = new Date().getHours();
+  const localizedGreeting =
+    hour < 12 ? t.common.goodMorning : hour < 18 ? t.common.goodAfternoon : t.common.goodEvening;
+
   return (
     <div className="space-y-8">
       {/* Editorial Greeting + Horizontal 7-Day Date Scroller */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
         <div>
           <p className="text-xs font-medium text-[#65766F] tabular-nums">
-            {formatLongDate(selectedDate)}
-            {isToday ? ' · Today' : ''}
+            {formatLongDate(selectedDate, locale)}
+            {isToday ? ` · ${t.common.todayTag}` : ''}
           </p>
           <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-[-0.02em] text-[#14211D]">
-            {isToday ? `${getGreeting()}, ${firstName}` : `Daily log`}
+            {isToday ? `${localizedGreeting}, ${firstName}` : t.common.dailyLog}
           </h1>
         </div>
 
@@ -223,7 +229,7 @@ export function TodayView({
           <button
             type="button"
             onClick={() => onSelectDate(addDays(selectedDate, -1))}
-            aria-label="Previous day"
+            aria-label={t.today.prevDay}
             className="min-w-[40px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#DFE6E2] bg-white text-[#485953] hover:text-[#14211D] hover:bg-[#EFF3F1] transition-colors shrink-0 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -231,7 +237,7 @@ export function TodayView({
 
           <div className="flex items-center gap-1 p-1 bg-[#EFF3F1] rounded-xl">
             {weekDays.map((key) => {
-              const { weekday, dayNum } = formatWeekdayDay(key);
+              const { weekday, dayNum } = formatWeekdayDay(key, locale);
               const active = key === selectedDate;
               const entry = entriesByDate[key];
               const hasActivity =
@@ -267,7 +273,7 @@ export function TodayView({
             type="button"
             onClick={() => onSelectDate(addDays(selectedDate, 1))}
             disabled={selectedDate >= todayKey}
-            aria-label="Next day"
+            aria-label={t.today.nextDay}
             className="min-w-[40px] min-h-[44px] inline-flex items-center justify-center rounded-lg border border-[#DFE6E2] bg-white text-[#485953] hover:text-[#14211D] hover:bg-[#EFF3F1] disabled:opacity-35 disabled:cursor-not-allowed transition-colors shrink-0 cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
@@ -276,17 +282,17 @@ export function TodayView({
       </div>
 
       {/* 4-Column KPI Strip (single elevation, tabular numerals, quick actions) */}
-      <section aria-label="Daily targets" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <section aria-label={t.goals.dailyTargetsTitle} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {/* Water Card */}
         <div className="bg-white border border-[#DFE6E2] rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-[#65766F]">Hydration</p>
+              <p className="text-xs font-medium text-[#65766F]">{t.today.hydration}</p>
               <p className="mt-1.5 text-2xl font-mono font-semibold text-[#14211D] tabular-nums tracking-tight">
                 {formatWater(baseEntry.waterMl, profile.waterUnit)}
               </p>
               <p className="mt-0.5 text-xs text-[#65766F] tabular-nums">
-                Goal {formatWater(profile.waterGoalMl, profile.waterUnit)}
+                {t.common.goal} {formatWater(profile.waterGoalMl, profile.waterUnit)}
               </p>
             </div>
             <ProgressRing
@@ -335,13 +341,13 @@ export function TodayView({
         <div className="bg-white border border-[#DFE6E2] rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-[#65766F]">Sleep</p>
+              <p className="text-xs font-medium text-[#65766F]">{t.today.sleep}</p>
               <p className="mt-1.5 text-2xl font-mono font-semibold text-[#14211D] tabular-nums tracking-tight">
-                {baseEntry.sleepHours > 0 ? `${baseEntry.sleepHours.toFixed(1)} hrs` : '—'}
+                {baseEntry.sleepHours > 0 ? `${baseEntry.sleepHours.toFixed(1)} ${t.today.hrs}` : '—'}
               </p>
               <p className="mt-0.5 text-xs text-[#65766F] tabular-nums">
-                Goal {profile.sleepGoalHours.toFixed(1)} hrs
-                {baseEntry.sleepQuality > 0 ? ` · Quality ${baseEntry.sleepQuality}/5` : ''}
+                {t.common.goal} {profile.sleepGoalHours.toFixed(1)} {t.today.hrs}
+                {baseEntry.sleepQuality > 0 ? ` · ${t.today.quality} ${baseEntry.sleepQuality}/5` : ''}
               </p>
             </div>
             <ProgressRing
@@ -363,7 +369,7 @@ export function TodayView({
                 }}
                 className="flex-1 min-h-[40px] px-3 rounded-lg bg-[#EFF3F1] hover:bg-[#E2EBE7] text-[#14211D] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
               >
-                {baseEntry.sleepHours > 0 ? 'Edit sleep' : 'Log sleep'}
+                {baseEntry.sleepHours > 0 ? t.today.editSleep : t.today.logSleep}
               </button>
             </div>
           ) : (
@@ -376,7 +382,7 @@ export function TodayView({
                   max="24"
                   value={sleepInput}
                   onChange={(e) => setSleepInput(e.target.value)}
-                  placeholder="Hours"
+                  placeholder={t.today.hrs}
                   aria-label="Sleep hours"
                   className="w-20 px-2.5 py-1.5 text-xs font-mono tabular-nums border border-[#DFE6E2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#176B5B]/30"
                 />
@@ -386,12 +392,12 @@ export function TodayView({
                   aria-label="Sleep quality"
                   className="flex-1 px-2 py-1.5 text-xs border border-[#DFE6E2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#176B5B]/30"
                 >
-                  <option value={0}>Quality</option>
-                  <option value={1}>1 · Poor</option>
-                  <option value={2}>2 · Restless</option>
-                  <option value={3}>3 · Okay</option>
-                  <option value={4}>4 · Rested</option>
-                  <option value={5}>5 · Deep</option>
+                  <option value={0}>{t.today.sleepQualityPlaceholder}</option>
+                  <option value={1}>{t.today.sleepQ1}</option>
+                  <option value={2}>{t.today.sleepQ2}</option>
+                  <option value={3}>{t.today.sleepQ3}</option>
+                  <option value={4}>{t.today.sleepQ4}</option>
+                  <option value={5}>{t.today.sleepQ5}</option>
                 </select>
               </div>
               <div className="flex items-center gap-2">
@@ -399,14 +405,14 @@ export function TodayView({
                   type="submit"
                   className="flex-1 py-1.5 text-xs font-medium bg-[#176B5B] text-white rounded-lg hover:bg-[#115246] cursor-pointer"
                 >
-                  Save
+                  {t.common.save}
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditingSleep(false)}
                   className="px-3 py-1.5 text-xs font-medium text-[#485953] hover:bg-[#EFF3F1] rounded-lg cursor-pointer"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
               </div>
             </form>
@@ -417,12 +423,12 @@ export function TodayView({
         <div className="bg-white border border-[#DFE6E2] rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-[#65766F]">Active minutes</p>
+              <p className="text-xs font-medium text-[#65766F]">{t.today.activeMinutes}</p>
               <p className="mt-1.5 text-2xl font-mono font-semibold text-[#14211D] tabular-nums tracking-tight">
-                {baseEntry.activeMinutes} min
+                {baseEntry.activeMinutes} {t.today.min}
               </p>
               <p className="mt-0.5 text-xs text-[#65766F] tabular-nums">
-                Goal {profile.activeMinutesGoal} min
+                {t.common.goal} {profile.activeMinutesGoal} {t.today.min}
               </p>
             </div>
             <ProgressRing
@@ -476,12 +482,12 @@ export function TodayView({
         <div className="bg-white border border-[#DFE6E2] rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-[#65766F]">Steps</p>
+              <p className="text-xs font-medium text-[#65766F]">{t.today.steps}</p>
               <p className="mt-1.5 text-2xl font-mono font-semibold text-[#14211D] tabular-nums tracking-tight">
                 {baseEntry.steps.toLocaleString()}
               </p>
               <p className="mt-0.5 text-xs text-[#65766F] tabular-nums">
-                Goal {profile.stepsGoal.toLocaleString()}
+                {t.common.goal} {profile.stepsGoal.toLocaleString()}
               </p>
             </div>
             <ProgressRing
@@ -511,7 +517,7 @@ export function TodayView({
                 }}
                 className="min-h-[40px] px-3 rounded-lg border border-[#DFE6E2] hover:bg-[#EFF3F1] text-[#485953] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
               >
-                Set total
+                {t.today.setTotal}
               </button>
             </div>
           ) : (
@@ -522,7 +528,7 @@ export function TodayView({
                 max="200000"
                 value={stepsInput}
                 onChange={(e) => setStepsInput(e.target.value)}
-                placeholder="Total steps"
+                placeholder={t.today.totalStepsPlaceholder}
                 aria-label="Total steps"
                 className="w-full px-2.5 py-1.5 text-xs font-mono tabular-nums border border-[#DFE6E2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#176B5B]/30"
               />
@@ -531,14 +537,14 @@ export function TodayView({
                   type="submit"
                   className="flex-1 py-1.5 text-xs font-medium bg-[#176B5B] text-white rounded-lg hover:bg-[#115246] cursor-pointer"
                 >
-                  Save
+                  {t.common.save}
                 </button>
                 <button
                   type="button"
                   onClick={() => setEditingSteps(false)}
                   className="px-3 py-1.5 text-xs font-medium text-[#485953] hover:bg-[#EFF3F1] rounded-lg cursor-pointer"
                 >
-                  Cancel
+                  {t.common.cancel}
                 </button>
               </div>
             </form>
@@ -552,11 +558,11 @@ export function TodayView({
         <section className="lg:col-span-7 bg-white border border-[#DFE6E2] rounded-2xl p-6">
           <div className="flex items-center justify-between gap-4 pb-4 border-b border-[#DFE6E2]">
             <div>
-              <h2 className="text-lg font-semibold text-[#14211D]">Daily habits</h2>
+              <h2 className="text-lg font-semibold text-[#14211D]">{t.today.dailyHabits}</h2>
               <p className="mt-0.5 text-xs text-[#65766F] tabular-nums">
                 {activeHabits.length > 0
-                  ? `${completedCount} of ${activeHabits.length} completed`
-                  : 'No active habits yet'}
+                  ? formatTemplate(t.today.completedOf, { done: completedCount, total: activeHabits.length })
+                  : t.today.noActiveHabits}
               </p>
             </div>
             <button
@@ -564,15 +570,15 @@ export function TodayView({
               onClick={onGoToHabits}
               className="px-3 py-1.5 text-xs font-medium text-[#485953] hover:text-[#14211D] hover:bg-[#EFF3F1] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
-              Manage habits
+              {t.today.manageHabits}
             </button>
           </div>
 
           {activeHabits.length === 0 ? (
             <div className="py-10 text-center">
-              <p className="text-sm font-medium text-[#14211D]">Start with a few simple routines</p>
+              <p className="text-sm font-medium text-[#14211D]">{t.today.startRoutinesTitle}</p>
               <p className="mt-1 text-xs text-[#65766F] max-w-sm mx-auto">
-                Add your own habits or load five balanced daily essentials covering hydration, movement, nutrition, sleep, and mindfulness.
+                {t.today.startRoutinesDesc}
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 <button
@@ -580,14 +586,14 @@ export function TodayView({
                   onClick={onSeedStarterHabits}
                   className="px-4 py-2 bg-[#176B5B] hover:bg-[#115246] text-white text-xs font-medium rounded-lg transition-colors cursor-pointer"
                 >
-                  Add starter habits
+                  {t.today.addStarterHabits}
                 </button>
                 <button
                   type="button"
                   onClick={onGoToHabits}
                   className="px-4 py-2 bg-white hover:bg-[#EFF3F1] text-[#14211D] border border-[#DFE6E2] text-xs font-medium rounded-lg transition-colors cursor-pointer"
                 >
-                  Create custom habit
+                  {t.today.createCustomHabit}
                 </button>
               </div>
             </div>
@@ -623,14 +629,14 @@ export function TodayView({
                             {habit.title}
                           </p>
                           <p className="text-xs text-[#65766F] truncate capitalize">
-                            {habit.category}
+                            {t.today.habitCategories[habit.category] || habit.category}
                             {habit.targetNote ? ` · ${habit.targetNote}` : ''}
                           </p>
                         </div>
                       </div>
 
                       <span className="text-xs font-mono text-[#65766F] tabular-nums whitespace-nowrap shrink-0">
-                        {streak > 0 ? `${streak}d streak` : '—'}
+                        {streak > 0 ? formatTemplate(t.today.streakSuffix, { count: streak }) : '—'}
                       </span>
                     </button>
                   </li>
@@ -643,9 +649,9 @@ export function TodayView({
           <div className="mt-8 pt-6 border-t border-[#DFE6E2]">
             <div className="flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-lg font-semibold text-[#14211D]">Activity log</h2>
+                <h2 className="text-lg font-semibold text-[#14211D]">{t.today.activityLog}</h2>
                 <p className="mt-0.5 text-xs text-[#65766F]">
-                  Workouts, walks, meals, and mindfulness sessions
+                  {t.today.activityLogDesc}
                 </p>
               </div>
               <button
@@ -654,7 +660,7 @@ export function TodayView({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#14211D] bg-[#EFF3F1] hover:bg-[#E2EBE7] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{showLogForm ? 'Close' : 'Add entry'}</span>
+                <span>{showLogForm ? t.today.closeForm : t.today.addEntry}</span>
               </button>
             </div>
 
@@ -670,9 +676,9 @@ export function TodayView({
                     aria-label="Activity type"
                     className="px-3 py-2 text-sm border border-[#DFE6E2] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#176B5B]/30"
                   >
-                    {ACTIVITY_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
+                    {ACTIVITY_TYPES.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {t.today.activityTypes[item.value] || item.label}
                       </option>
                     ))}
                   </select>
@@ -682,7 +688,7 @@ export function TodayView({
                     maxLength={LIMITS.activityTitleMaxLength}
                     value={logTitle}
                     onChange={(e) => setLogTitle(e.target.value)}
-                    placeholder="e.g., Morning park walk"
+                    placeholder={t.today.activityPlaceholder}
                     className="sm:col-span-2 px-3 py-2 text-sm border border-[#DFE6E2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#176B5B]/30"
                   />
                 </div>
@@ -693,7 +699,7 @@ export function TodayView({
                     max="1440"
                     value={logDuration}
                     onChange={(e) => setLogDuration(e.target.value)}
-                    placeholder="Minutes"
+                    placeholder={t.today.minutesPlaceholder}
                     aria-label="Duration in minutes"
                     className="px-3 py-2 text-sm font-mono tabular-nums border border-[#DFE6E2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#176B5B]/30"
                   />
@@ -703,7 +709,7 @@ export function TodayView({
                     max="10000"
                     value={logCalories}
                     onChange={(e) => setLogCalories(e.target.value)}
-                    placeholder="kcal (optional)"
+                    placeholder={t.today.caloriesPlaceholder}
                     aria-label="Calories optional"
                     className="px-3 py-2 text-sm font-mono tabular-nums border border-[#DFE6E2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#176B5B]/30"
                   />
@@ -712,7 +718,7 @@ export function TodayView({
                     disabled={addingLog || !logTitle.trim()}
                     className="col-span-2 sm:col-span-1 py-2 px-4 bg-[#176B5B] hover:bg-[#115246] disabled:opacity-50 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer"
                   >
-                    {addingLog ? 'Saving...' : 'Save entry'}
+                    {addingLog ? t.common.saving : t.today.saveEntry}
                   </button>
                 </div>
                 <input
@@ -720,7 +726,7 @@ export function TodayView({
                   maxLength={LIMITS.activityNotesMaxLength}
                   value={logNotes}
                   onChange={(e) => setLogNotes(e.target.value)}
-                  placeholder="Optional note"
+                  placeholder={t.today.optionalNote}
                   className="w-full px-3 py-2 text-sm border border-[#DFE6E2] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#176B5B]/30"
                 />
               </form>
@@ -734,7 +740,7 @@ export function TodayView({
                 </div>
               ) : activityLogs.length === 0 ? (
                 <p className="py-4 text-sm text-[#65766F]">
-                  No activities logged for this day yet.
+                  {t.today.noActivities}
                 </p>
               ) : (
                 <ul className="divide-y divide-[#EFF3F1]">
@@ -748,8 +754,8 @@ export function TodayView({
                           {log.title}
                         </p>
                         <p className="text-xs text-[#65766F] capitalize tabular-nums">
-                          {log.type}
-                          {log.durationMinutes > 0 ? ` · ${log.durationMinutes} min` : ''}
+                          {t.today.activityTypes[log.type] || log.type}
+                          {log.durationMinutes > 0 ? ` · ${log.durationMinutes} ${t.today.min}` : ''}
                           {log.calories > 0 ? ` · ${log.calories} kcal` : ''}
                           {log.notes ? ` · ${log.notes}` : ''}
                         </p>
@@ -757,7 +763,7 @@ export function TodayView({
                       <button
                         type="button"
                         onClick={() => onDeleteActivityLog(log.id)}
-                        aria-label={`Delete ${log.title}`}
+                        aria-label={`${t.common.delete} ${log.title}`}
                         className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[#65766F] hover:text-[#991B1B] hover:bg-[#FEF2F2] rounded-lg transition-colors shrink-0 cursor-pointer"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -773,14 +779,14 @@ export function TodayView({
         {/* Right: Mood, Energy & Daily Reflection */}
         <section className="lg:col-span-5 bg-white border border-[#DFE6E2] rounded-2xl p-6 space-y-6">
           <div className="pb-4 border-b border-[#DFE6E2]">
-            <h2 className="text-lg font-semibold text-[#14211D]">Mood & reflection</h2>
+            <h2 className="text-lg font-semibold text-[#14211D]">{t.today.moodReflection}</h2>
             <p className="mt-0.5 text-xs text-[#65766F]">
-              Capture how you feel to connect habits with energy
+              {t.today.moodReflectionDesc}
             </p>
           </div>
 
           <div>
-            <p className="text-xs font-medium text-[#485953] mb-2.5">Mood</p>
+            <p className="text-xs font-medium text-[#485953] mb-2.5">{t.today.mood}</p>
             <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 gap-2">
               {MOOD_OPTIONS.map((option) => {
                 const active = draftMood === option.value;
@@ -795,7 +801,7 @@ export function TodayView({
                         : 'bg-white border-[#DFE6E2] text-[#485953] hover:bg-[#EFF3F1] hover:text-[#14211D]'
                     }`}
                   >
-                    {option.label}
+                    {t.today.moods[option.value] || option.label}
                   </button>
                 );
               })}
@@ -804,9 +810,9 @@ export function TodayView({
 
           <div>
             <div className="flex items-center justify-between mb-2.5">
-              <p className="text-xs font-medium text-[#485953]">Energy level</p>
+              <p className="text-xs font-medium text-[#485953]">{t.today.energyLevel}</p>
               <span className="text-xs font-mono text-[#65766F] tabular-nums">
-                {draftEnergy > 0 ? `${draftEnergy} / 5` : 'Not set'}
+                {draftEnergy > 0 ? `${draftEnergy} / 5` : t.today.notSet}
               </span>
             </div>
             <div className="grid grid-cols-5 gap-2">
@@ -837,7 +843,7 @@ export function TodayView({
           <div>
             <div className="flex items-center justify-between mb-2">
               <label htmlFor="daily-notes" className="text-xs font-medium text-[#485953]">
-                Daily note
+                {t.today.dailyNote}
               </label>
               <span className="text-xs font-mono text-[#65766F] tabular-nums">
                 {draftNotes.length}/{LIMITS.dailyNotesMaxLength}
@@ -852,14 +858,14 @@ export function TodayView({
                 setDraftNotes(e.target.value);
                 setNotesDirty(true);
               }}
-              placeholder="What helped your focus, sleep, or energy today?"
+              placeholder={t.today.dailyNotePlaceholder}
               className="w-full px-3.5 py-2.5 text-sm text-[#14211D] placeholder:text-[#8A9A93] bg-[#F6F8F7] border border-[#DFE6E2] rounded-xl focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#176B5B]/25 resize-none leading-relaxed"
             />
           </div>
 
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-[#65766F]">
-              {notesDirty ? 'Unsaved changes' : 'Synced'}
+              {notesDirty ? t.common.unsavedChanges : t.common.synced}
             </span>
             <button
               type="button"
@@ -867,7 +873,7 @@ export function TodayView({
               onClick={handleSaveReflection}
               className="px-4 py-2 bg-[#176B5B] hover:bg-[#115246] disabled:opacity-45 text-white text-sm font-medium rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
-              {savingMetric === 'reflection' ? 'Saving...' : 'Save check-in'}
+              {savingMetric === 'reflection' ? t.common.saving : t.today.saveCheckIn}
             </button>
           </div>
         </section>
