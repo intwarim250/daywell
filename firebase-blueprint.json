@@ -1,0 +1,210 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user wellness profile, daily target preferences, and preview plan membership.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "waterGoalMl": { "type": "integer" },
+        "sleepGoalHours": { "type": "number" },
+        "activeMinutesGoal": { "type": "integer" },
+        "stepsGoal": { "type": "integer" },
+        "calorieGoal": { "type": "integer" },
+        "proteinGoalG": { "type": "integer" },
+        "weightGoalKg": { "type": "number" },
+        "heightCm": { "type": "number", "description": "User height in centimeters for automatic BMI calculation (80 to 250)." },
+        "waterUnit": { "type": "string", "enum": ["ml", "oz"] },
+        "weightUnit": { "type": "string", "enum": ["kg", "lb"] },
+        "planTier": { "type": "string", "enum": ["free", "plus"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "annual"] },
+        "seededSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "email",
+        "waterGoalMl",
+        "sleepGoalHours",
+        "activeMinutesGoal",
+        "stepsGoal",
+        "waterUnit",
+        "seededSample",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Habit": {
+      "title": "Habit",
+      "description": "A recurring daily healthy habit defined by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "enum": ["hydration", "movement", "nutrition", "sleep", "mindfulness"] },
+        "targetNote": { "type": "string", "maxLength": 120 },
+        "archived": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "category", "targetNote", "archived", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "DailyEntry": {
+      "title": "DailyEntry",
+      "description": "Daily health metrics, mood check-in, reflection note, and completed habit IDs keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "waterMl": { "type": "integer" },
+        "sleepHours": { "type": "number" },
+        "sleepQuality": { "type": "integer" },
+        "activeMinutes": { "type": "integer" },
+        "steps": { "type": "integer" },
+        "mood": { "type": "string", "enum": ["", "low", "tired", "steady", "good", "energized"] },
+        "energyLevel": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "completedHabitIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "dateKey",
+        "waterMl",
+        "sleepHours",
+        "sleepQuality",
+        "activeMinutes",
+        "steps",
+        "mood",
+        "energyLevel",
+        "notes",
+        "completedHabitIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Individual logged workout, meal, walk, or mindfulness session.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "type": { "type": "string", "enum": ["workout", "meal", "walk", "mindfulness", "other"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "durationMinutes": { "type": "integer" },
+        "calories": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dateKey", "type", "title", "durationMinutes", "calories", "notes", "createdAt", "updatedAt"]
+    },
+    "MealLog": {
+      "title": "MealLog",
+      "description": "Meal and macro nutrition entry tied to a date.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "mealType": { "type": "string", "enum": ["breakfast", "lunch", "dinner", "snack"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "calories": { "type": "integer" },
+        "proteinG": { "type": "integer" },
+        "carbsG": { "type": "integer" },
+        "fatG": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dateKey", "mealType", "name", "calories", "proteinG", "carbsG", "fatG", "createdAt", "updatedAt"]
+    },
+    "BodyVital": {
+      "title": "BodyVital",
+      "description": "Weight, resting heart rate, and blood pressure measurement keyed by date or unique log ID.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "weightKg": { "type": "number" },
+        "restingHr": { "type": "integer" },
+        "systolic": { "type": "integer" },
+        "diastolic": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dateKey", "weightKg", "restingHr", "systolic", "diastolic", "notes", "createdAt", "updatedAt"]
+    },
+    "WorkoutLog": {
+      "title": "WorkoutLog",
+      "description": "Structured workout session with bounded exercise list (sets, reps, weight).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "focus": { "type": "string", "enum": ["strength", "cardio", "mobility", "posture", "mixed"] },
+        "durationMinutes": { "type": "integer" },
+        "exercises": { "type": "array", "description": "Bounded list of exercise summary strings (max 25)." },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "dateKey", "title", "focus", "durationMinutes", "exercises", "notes", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user wellness profile, targets, and membership tier."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/Habit" },
+      "description": "User's recurring daily habits."
+    },
+    "/users/{userId}/dailyEntries/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyEntry" },
+      "description": "Daily health metrics, mood check-in, notes, and completed habits."
+    },
+    "/users/{userId}/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Individual workouts, meals, walks, and mindfulness logs."
+    },
+    "/users/{userId}/meals/{mealId}": {
+      "schema": { "$ref": "#/entities/MealLog" },
+      "description": "Daily meals with calories and macronutrients."
+    },
+    "/users/{userId}/bodyVitals/{vitalId}": {
+      "schema": { "$ref": "#/entities/BodyVital" },
+      "description": "Weight, resting heart rate, and blood pressure measurements."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/WorkoutLog" },
+      "description": "Structured workouts with exercises, sets, reps, and weight."
+    }
+  }
+}
